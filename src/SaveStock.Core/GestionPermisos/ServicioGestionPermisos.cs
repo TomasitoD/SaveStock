@@ -75,10 +75,12 @@ public class ServicioGestionPermisos
         _db.SolicitudesPermiso.Add(solicitud);
         await _db.SaveChangesAsync();
 
-        // RF-NOT-01: la solicitud ya quedó guardada; ahora se avisa a cada Administrador activo.
+        // RF-NOT-01: la solicitud ya quedó guardada; ahora se avisa a cada Administrador activo,
+        // menos al solicitante, que no puede resolver su propia solicitud (hallazgo H4).
         await _notificaciones.NotificarAdministradoresAsync(
             TituloNuevaSolicitud,
-            $"{solicitante.Correo} solicitó el permiso {solicitud.Permiso}.");
+            $"{solicitante.Correo} solicitó el permiso {solicitud.Permiso}.",
+            excepto: solicitante.Id);
 
         return Resultado<SolicitudPermisoRespuesta>.Ok(await LeerRespuestaAsync(solicitud.Id), "La solicitud se creó y está Pendiente.");
     }
