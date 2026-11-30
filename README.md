@@ -1602,6 +1602,14 @@ tests/SaveStock.Tests/     Unitarias/, Integracion/, Apoyo/
 
 ## Entrega
 
+La Asignación 3 (auditoría de lo delegado en la Práctica 5) se entrega en la etiqueta `asignacion-3`
+(versión `5.0.1`). La bitácora está en `docs/bitacora-asignacion-3.md` y las pruebas de regresión de
+cada hallazgo en [Pruebas](#pruebas):
+
+```bash
+git checkout asignacion-3
+```
+
 La Práctica 5 se entrega en la etiqueta `practica-5` (versión `5.0.0`). El archivo de contexto es
 `AGENTS.md` y los criterios de aceptación están en `docs/criterios-notificaciones-reportes.md`; los dos
 se agregaron antes del primer commit de notificaciones. Se arranca como dice [Contenedor](#contenedor):
