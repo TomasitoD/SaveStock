@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SaveStock.Core.Auditoria;
 using SaveStock.Core.Comun;
 using SaveStock.Core.ControlAcceso.Entidades;
 using SaveStock.Core.Datos;
@@ -35,12 +36,14 @@ public class ServicioDocumentos
     private readonly CoreDbContext _db;
     private readonly ConfiguracionSaveStock _configuracion;
     private readonly IReloj _reloj;
+    private readonly ServicioAuditoria _auditoria; // Auditoría (#76)
 
-    public ServicioDocumentos(CoreDbContext db, ConfiguracionSaveStock configuracion, IReloj reloj)
+    public ServicioDocumentos(CoreDbContext db, ConfiguracionSaveStock configuracion, IReloj reloj, ServicioAuditoria auditoria)
     {
         _db = db;
         _configuracion = configuracion;
         _reloj = reloj;
+        _auditoria = auditoria;
     }
 
     /// <summary>
@@ -95,8 +98,21 @@ public class ServicioDocumentos
             NombreArchivo = nombreArchivo,
         };
 
-        _db.Documentos.Add(documento);
-        await _db.SaveChangesAsync();
+        // Auditoría (#76, RF-AUD-03): el id del documento lo da la base al guardarlo, así que aquí hay dos
+        // SaveChanges. Van dentro de una transacción: o quedan el documento y su registro, o ninguno.
+        await using (var transaccion = await _db.Database.BeginTransactionAsync())
+        {
+            _db.Documentos.Add(documento);
+            await _db.SaveChangesAsync();
+
+            _auditoria.Registrar(
+                usuario, AccionAuditoria.SubirDocumento, EntidadAuditada.Documento, documento.Id,
+                anterior: null,
+                nuevo: new { documento.Nombre, documento.Tipo, documento.TamanoBytes });
+            await _db.SaveChangesAsync();
+            await transaccion.CommitAsync();
+        }
+
         return Resultado<DocumentoRespuesta>.Ok(ARespuesta(documento, usuario.Correo));
     }
 
@@ -158,6 +174,12 @@ public class ServicioDocumentos
 
         buscado.Valor!.Eliminado = true;
         buscado.Valor.FechaEliminacion = _reloj.AhoraUtc;
+
+        // Auditoría (#76, RF-AUD-03): se guarda en el mismo SaveChanges que la eliminación.
+        _auditoria.Registrar(
+            usuario, AccionAuditoria.EliminarDocumento, EntidadAuditada.Documento, idDocumento,
+            anterior: new { Eliminado = false },
+            nuevo: new { Eliminado = true });
         await _db.SaveChangesAsync();
         return Resultado.Ok("El documento fue eliminado.");
     }
