@@ -23,9 +23,9 @@ public class ServicioReportesInventario
     }
 
     /// <summary>
-    /// Agrupa las órdenes por proveedor con su cantidad, total y promedio en DOP, de mayor a menor total.
-    /// Las órdenes Canceladas no cuentan. Filtra por fecha de creación (RF-REP-05). Un Administrador ve
-    /// todas las órdenes; un Estándar, solo las que creó (RF-REP-04).
+    /// Agrupa las órdenes por proveedor, sin distinguir mayúsculas, con su cantidad, total y promedio en
+    /// DOP, de mayor a menor total. Las órdenes Canceladas no cuentan. Filtra por fecha de creación
+    /// (RF-REP-05). Un Administrador ve todas las órdenes; un Estándar, solo las que creó (RF-REP-04).
     /// </summary>
     public async Task<IReadOnlyList<ComprasPorProveedor>> ComprasPorProveedorAsync(Usuario usuario, RangoFechas rango)
     {
@@ -48,22 +48,28 @@ public class ServicioReportesInventario
             ordenes = ordenes.Where(o => o.FechaCreacion < hastaExclusivo);
         }
 
-        // RF-REP-03: la base agrupa (GROUP BY Proveedor) y calcula COUNT, SUM y AVG; solo vuelve
-        // una fila por proveedor. SQLite no tiene un tipo decimal (EF Core guarda MontoDop como texto),
-        // pero EF Core registra en la conexión sus propias funciones ef_sum y ef_avg, que suman en
-        // decimal exacto, y ordena el total con la intercalación EF_DECIMAL. Así no hace falta pasar
-        // por double ni traer las órdenes a memoria.
+        // RF-REP-03: la base agrupa (GROUP BY) y calcula COUNT, SUM y AVG; solo vuelve una fila por
+        // proveedor. SQLite no tiene un tipo decimal (EF Core guarda MontoDop como texto), pero EF Core
+        // registra en la conexión sus propias funciones ef_sum y ef_avg, que suman en decimal exacto,
+        // y ordena el total con la intercalación EF_DECIMAL. Así no hace falta pasar por double ni
+        // traer las órdenes a memoria.
+        //
+        // Hallazgo H2: "Agro Cibao" y "agro cibao" son el mismo proveedor. Se agrupa por el nombre en
+        // minúsculas (ToLower se traduce a lower() de SQL) y se muestra el nombre tal como se escribió
+        // en la primera orden del grupo (la de menor Id), que la base busca con una subconsulta.
+        // Los datos guardados no cambian.
         var grupos = await ordenes
-            .GroupBy(o => o.Proveedor)
+            .GroupBy(o => o.Proveedor.ToLower())
             .Select(grupo => new
             {
-                Proveedor = grupo.Key,
+                Clave = grupo.Key,
+                Proveedor = grupo.OrderBy(o => o.Id).Select(o => o.Proveedor).First(),
                 Cantidad = grupo.Count(),
                 Total = grupo.Sum(o => o.MontoDop),
                 Promedio = grupo.Average(o => o.MontoDop),
             })
             .OrderByDescending(grupo => grupo.Total)
-            .ThenBy(grupo => grupo.Proveedor)
+            .ThenBy(grupo => grupo.Clave) // El desempate tampoco distingue mayúsculas.
             .ToListAsync();
 
         return grupos
