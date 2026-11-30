@@ -145,6 +145,53 @@ etc.):
 | `EXCHANGE_API_KEY` vacía o sin definir | `{"mensaje":"La consulta de la tasa de cambio no está configurada: falta la variable EXCHANGE_API_KEY."} -> 503` |
 | La API no responde (sin red, caída o lenta: espera 10 segundos) | `{"mensaje":"El servicio de tasa de cambio no responde. Intenta más tarde."} -> 503` |
 
+## Reportes
+
+Dos reportes que exigen sesión (RF-REP-01 a RF-REP-05). La base agrupa los datos (consulta con
+`GROUP BY`): la respuesta trae **un elemento por grupo**, nunca la lista de registros.
+
+| Reporte | Ruta | Pregunta que responde |
+|---|---|---|
+| Solicitudes de permiso por estado (Core) | `GET /api/reportes/solicitudes-permiso` | ¿Cuántas solicitudes de permiso hay en cada estado en el período? |
+| Compras por proveedor (inventario) | `GET /api/reportes/compras-por-proveedor` | ¿A qué proveedores le estamos comprando más, y cuánto dinero en pesos le hemos comprometido a cada uno en el período? |
+
+- **Solicitudes por estado:** `porEstado` con un `{estado, cantidad}` por cada estado que tenga
+  solicitudes, y el `total`.
+- **Compras por proveedor:** un `{proveedor, cantidadOrdenes, totalDop, promedioDop}` por proveedor, de
+  mayor a menor `totalDop`. Las órdenes `Cancelada` no cuentan; el promedio se redondea a centavos.
+- **Rango de fechas:** `?desde=AAAA-MM-DD&hasta=AAAA-MM-DD`, en UTC y **las dos inclusivas**:
+  `hasta=2026-11-30` incluye todo el 30 de noviembre hasta las 23:59:59. Se filtra por la fecha de
+  creación. Las dos son opcionales; sin ellas el reporte abarca todo. Una fecha con otro formato o
+  `desde` posterior a `hasta` responde `400` con un mensaje que dice cuál está mal.
+- **Un Estándar solo ve lo suyo:** sus solicitudes y las órdenes que creó. Un Administrador ve las de
+  todos. Sin sesión, `401`.
+
+**Probarlo.** Con la sesión del administrador inicial (los valores de `.env.example`):
+
+```bash
+API=http://localhost:5080
+TOKEN=$(curl -s -X POST "$API/api/sesion/iniciar" -H 'Content-Type: application/json' \
+  -d '{"correo":"admin@example.com","contrasena":"Admin12345"}' | jq -r .token)
+curl -s -w ' -> %{http_code}\n' "$API/api/reportes/solicitudes-permiso?desde=2026-11-01&hasta=2026-11-30" \
+  -H "Authorization: Bearer $TOKEN"
+curl -s -w ' -> %{http_code}\n' "$API/api/reportes/compras-por-proveedor?desde=2026-11-01&hasta=2026-11-30" \
+  -H "Authorization: Bearer $TOKEN"
+curl -s -w ' -> %{http_code}\n' "$API/api/reportes/compras-por-proveedor?desde=30-11-2026" -H "Authorization: Bearer $TOKEN"
+curl -s -w ' -> %{http_code}\n' "$API/api/reportes/solicitudes-permiso"
+```
+
+Con una solicitud pendiente y tres órdenes creadas en noviembre (dos a `Distribuidora Caribe` por 10 000 y
+20 000 pesos y una a `Agro Cibao` por 5 000), se obtiene:
+
+```json
+{"porEstado":[{"estado":"Pendiente","cantidad":1}],"total":1} -> 200
+[{"proveedor":"Distribuidora Caribe","cantidadOrdenes":2,"totalDop":30000.0,"promedioDop":15000.0},{"proveedor":"Agro Cibao","cantidadOrdenes":1,"totalDop":5000.0,"promedioDop":5000.0}] -> 200
+{"mensaje":"La fecha «desde» no es válida. Usa el formato AAAA-MM-DD."} -> 400
+{"mensaje":"Necesitas iniciar sesión."} -> 401
+```
+
+Con el token de un Estándar, los mismos comandos cuentan solo sus solicitudes y sus órdenes.
+
 ## Requisitos
 
 - Con Docker (recomendado): solo Docker, ver [Contenedor](#contenedor).
