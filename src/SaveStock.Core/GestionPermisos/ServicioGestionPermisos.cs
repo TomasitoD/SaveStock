@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SaveStock.Core.Auditoria;
 using SaveStock.Core.Comun;
 using SaveStock.Core.ControlAcceso.Entidades;
 using SaveStock.Core.Datos;
@@ -32,12 +33,14 @@ public class ServicioGestionPermisos
     private readonly CoreDbContext _db;
     private readonly IReloj _reloj;
     private readonly ServicioNotificaciones _notificaciones;
+    private readonly ServicioAuditoria _auditoria; // Auditoría (#76)
 
-    public ServicioGestionPermisos(CoreDbContext db, IReloj reloj, ServicioNotificaciones notificaciones)
+    public ServicioGestionPermisos(CoreDbContext db, IReloj reloj, ServicioNotificaciones notificaciones, ServicioAuditoria auditoria)
     {
         _db = db;
         _reloj = reloj;
         _notificaciones = notificaciones;
+        _auditoria = auditoria;
     }
 
     /// <summary>
@@ -130,6 +133,7 @@ public class ServicioGestionPermisos
             return Resultado<SolicitudPermisoRespuesta>.Error(TipoError.Prohibido, MensajePropiaSolicitud);
         }
 
+        var estadoAnterior = solicitud.Estado; // Para la auditoría (#76).
         var aprobacion = MaquinaEstadosSolicitudPermiso.Aplicar(
             solicitud, EstadoSolicitudPermiso.Aprobada, EjecutorTransicion.Administrador, _reloj, administradorId: administrador.Id);
         if (!aprobacion.Exito)
@@ -152,6 +156,12 @@ public class ServicioGestionPermisos
             SolicitudId = solicitud.Id,
             FechaOtorgamiento = solicitud.FechaAplicacion!.Value,
         });
+
+        // Auditoría (#76, RF-AUD-02): se guarda en el mismo SaveChanges que la aprobación.
+        _auditoria.Registrar(
+            administrador, AccionAuditoria.AprobarSolicitudPermiso, EntidadAuditada.SolicitudPermiso, solicitud.Id,
+            anterior: new { Estado = estadoAnterior.ToString() },
+            nuevo: new { Estado = solicitud.Estado.ToString() });
         await _db.SaveChangesAsync();
 
         // RF-NOT-02: la aprobación ya quedó guardada; se avisa al solicitante.
@@ -186,6 +196,7 @@ public class ServicioGestionPermisos
             return Resultado<SolicitudPermisoRespuesta>.Error(TipoError.Prohibido, MensajePropiaSolicitud);
         }
 
+        var estadoAnterior = solicitud.Estado; // Para la auditoría (#76).
         var rechazo = MaquinaEstadosSolicitudPermiso.Aplicar(
             solicitud, EstadoSolicitudPermiso.Rechazada, EjecutorTransicion.Administrador, _reloj,
             administradorId: administrador.Id, motivo: motivo);
@@ -194,6 +205,11 @@ public class ServicioGestionPermisos
             return Resultado<SolicitudPermisoRespuesta>.Error(rechazo.TipoError, rechazo.Mensaje);
         }
 
+        // Auditoría (#76, RF-AUD-02): se guarda en el mismo SaveChanges que el rechazo.
+        _auditoria.Registrar(
+            administrador, AccionAuditoria.RechazarSolicitudPermiso, EntidadAuditada.SolicitudPermiso, solicitud.Id,
+            anterior: new { Estado = estadoAnterior.ToString() },
+            nuevo: new { Estado = solicitud.Estado.ToString(), solicitud.MotivoRechazo });
         await _db.SaveChangesAsync();
 
         // RF-NOT-02: el rechazo ya quedó guardado; se avisa al solicitante con el motivo.

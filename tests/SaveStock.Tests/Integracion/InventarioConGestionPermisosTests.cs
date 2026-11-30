@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using SaveStock.Core.Auditoria;
 using SaveStock.Core.Comun;
 using SaveStock.Core.ControlAcceso.Entidades;
 using SaveStock.Core.GestionPermisos;
@@ -40,7 +41,7 @@ public sealed class InventarioConGestionPermisosTests : IDisposable
     private ServicioGestionPermisos GestionPermisos()
     {
         var contexto = _bd.CrearContexto();
-        return new(contexto, _reloj, NotificacionesDePrueba.Crear(contexto, _reloj));
+        return new(contexto, _reloj, NotificacionesDePrueba.Crear(contexto, _reloj), new ServicioAuditoria(contexto, _reloj));
     }
 
     private ServicioOrdenesCompra Ordenes() =>
