@@ -37,7 +37,8 @@ public class ServicioNotificaciones
 
     /// <summary>
     /// Notifica a un usuario (RF-NOT-02, RF-NOT-03). Si el usuario no existe no hace nada: el aviso
-    /// es una consecuencia de otra operación, que ya terminó bien, y no debe hacerla fallar.
+    /// es una consecuencia de otra operación, que ya terminó bien, y no debe hacerla fallar. Si está
+    /// desactivado tampoco recibe nada (lo decide <see cref="NotificarAUsuarioAsync"/>).
     /// </summary>
     public async Task NotificarAsync(int usuarioId, string titulo, string mensaje)
     {
@@ -50,11 +51,14 @@ public class ServicioNotificaciones
         await NotificarAUsuarioAsync(usuario, titulo, mensaje);
     }
 
-    /// <summary>Notifica a cada Administrador activo (RF-NOT-01). Uno desactivado no recibe nada.</summary>
+    /// <summary>
+    /// Notifica a cada Administrador activo (RF-NOT-01). Uno desactivado no recibe nada: la consulta
+    /// los trae a todos y <see cref="NotificarAUsuarioAsync"/> descarta a los desactivados.
+    /// </summary>
     public async Task NotificarAdministradoresAsync(string titulo, string mensaje)
     {
         var administradores = await _db.Usuarios
-            .Where(u => u.Rol == Rol.Administrador && u.Activo)
+            .Where(u => u.Rol == Rol.Administrador)
             .OrderBy(u => u.Id)
             .ToListAsync();
 
@@ -149,9 +153,16 @@ public class ServicioNotificaciones
     /// Crea la notificación y, si el usuario no desactivó el correo, encola uno con el mismo título y
     /// mensaje (RF-NOT-06, RF-NOT-07). EncolarAsync usa este mismo CoreDbContext y llama a
     /// SaveChanges, así que la notificación y su correo se guardan juntos.
+    /// Todos los avisos pasan por aquí, así que la regla "un usuario desactivado no recibe
+    /// notificaciones ni correos" vive solo en este lugar y la cumplen todos los eventos.
     /// </summary>
     private async Task NotificarAUsuarioAsync(Usuario usuario, string titulo, string mensaje)
     {
+        if (!usuario.Activo)
+        {
+            return;
+        }
+
         _db.Notificaciones.Add(new Notificacion
         {
             UsuarioId = usuario.Id,
