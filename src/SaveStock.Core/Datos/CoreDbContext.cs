@@ -3,6 +3,7 @@ using SaveStock.Core.ControlAcceso.Entidades;
 using SaveStock.Core.Correo;
 using SaveStock.Core.Documentos;
 using SaveStock.Core.GestionPermisos;
+using SaveStock.Core.Notificaciones;
 
 namespace SaveStock.Core.Datos;
 
@@ -31,6 +32,9 @@ public class CoreDbContext : DbContext
     public DbSet<PermisoOtorgado> PermisosOtorgados => Set<PermisoOtorgado>();
 
     public DbSet<Documento> Documentos => Set<Documento>();
+
+    // Notificaciones (#70)
+    public DbSet<Notificacion> Notificaciones => Set<Notificacion>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -106,6 +110,15 @@ public class CoreDbContext : DbContext
             documento.Property(d => d.NombreArchivo).HasMaxLength(32).IsRequired();
             documento.HasOne(d => d.SubidoPor).WithMany().HasForeignKey(d => d.SubidoPorUsuarioId);
             documento.HasIndex(d => d.SubidoPorUsuarioId);
+        });
+
+        // Notificaciones (#70)
+        modelBuilder.Entity<Notificacion>(notificacion =>
+        {
+            notificacion.Property(n => n.Titulo).HasMaxLength(Notificacion.LargoMaximoTitulo).IsRequired();
+            notificacion.Property(n => n.Mensaje).HasMaxLength(Notificacion.LargoMaximoMensaje).IsRequired();
+            notificacion.HasOne(n => n.Usuario).WithMany().HasForeignKey(n => n.UsuarioId);
+            notificacion.HasIndex(n => n.UsuarioId);
         });
     }
 }
