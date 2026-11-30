@@ -1,6 +1,9 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using SaveStock.Core.ControlAcceso.Administracion;
 using SaveStock.Core.ControlAcceso.Entidades;
+using SaveStock.Core.ControlAcceso.Sesiones;
+using SaveStock.Core.Correo;
 using SaveStock.Core.Datos;
 using SaveStock.Core.GestionPermisos;
 using SaveStock.Core.Notificaciones;
@@ -53,6 +56,20 @@ public sealed class NotificacionesDeOrdenesCompraTests : IDisposable
         var notificaciones = NotificacionesDePrueba.Crear(core, _reloj);
         var gestionPermisos = new ServicioGestionPermisos(core, _reloj, notificaciones);
         return new ServicioOrdenesCompra(inventario, gestionPermisos, _reloj, _tasa, notificaciones);
+    }
+
+    /// <summary>La administración de usuarios real con un contexto nuevo, como si fuera otra petición.</summary>
+    private ServicioAdministracionUsuarios Administracion()
+    {
+        var core = _bd.CrearContexto();
+        _contextos.Add(core);
+        return new ServicioAdministracionUsuarios(core, new GestorSesiones(core, _reloj));
+    }
+
+    private async Task<List<CorreoEnCola>> CorreosParaAsync(string destinatario)
+    {
+        using var db = _bd.CrearContexto();
+        return await db.CorreosEnCola.AsNoTracking().Where(c => c.Destinatario == destinatario).ToListAsync();
     }
 
     private async Task<List<Notificacion>> NotificacionesDeAsync(Usuario usuario)
@@ -123,5 +140,28 @@ public sealed class NotificacionesDeOrdenesCompraTests : IDisposable
         // Verificar
         Assert.False(recibida.Exito);
         Assert.Equal(0, await TotalNotificacionesAsync());
+    }
+
+    // Hallazgo H3
+    [Fact]
+    [Trait("Requisito", "RF-NOT-03")]
+    public async Task RecibirOrden_CreadorDesactivado_NoRecibeNotificacionNiCorreo()
+    {
+        // Preparar: Luis crea y envía la orden, y después el Administrador lo desactiva.
+        var admin = await _bd.CrearUsuarioAsync("admin@example.com", rol: Rol.Administrador);
+        var luis = await _bd.CrearUsuarioAsync("luis@example.com");
+        var creada = await Ordenes().CrearAsync(luis, "Distribuidora Caribe", 15000m);
+        var id = creada.Valor!.Id;
+        await Ordenes().EnviarAsync(luis, id);
+        var desactivado = await Administracion().DesactivarAsync(admin.Id, luis.Id);
+
+        // Actuar
+        var recibida = await Ordenes().RecibirAsync(admin, id);
+
+        // Verificar: la orden se recibe, pero Luis no recibe nada por ningún canal.
+        Assert.True(desactivado.Exito);
+        Assert.True(recibida.Exito);
+        Assert.Empty(await NotificacionesDeAsync(luis));
+        Assert.Empty(await CorreosParaAsync("luis@example.com"));
     }
 }

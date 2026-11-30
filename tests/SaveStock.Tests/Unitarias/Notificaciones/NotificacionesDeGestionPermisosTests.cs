@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using SaveStock.Core.ControlAcceso.Administracion;
 using SaveStock.Core.ControlAcceso.Entidades;
+using SaveStock.Core.ControlAcceso.Sesiones;
 using SaveStock.Core.Correo;
 using SaveStock.Core.Datos;
 using SaveStock.Core.GestionPermisos;
@@ -56,6 +58,13 @@ public sealed class NotificacionesDeGestionPermisosTests : IDisposable
     {
         var contexto = NuevoContexto();
         return new ServicioGestionPermisos(contexto, _reloj, NotificacionesDePrueba.Crear(contexto, _reloj));
+    }
+
+    /// <summary>La administración de usuarios real con un contexto nuevo, como si fuera otra petición.</summary>
+    private ServicioAdministracionUsuarios Administracion()
+    {
+        var contexto = NuevoContexto();
+        return new ServicioAdministracionUsuarios(contexto, new GestorSesiones(contexto, _reloj));
     }
 
     private ServicioNotificaciones Notificaciones() => NotificacionesDePrueba.Crear(NuevoContexto(), _reloj);
@@ -215,5 +224,25 @@ public sealed class NotificacionesDeGestionPermisosTests : IDisposable
         Assert.Empty(await CorreosParaAsync("ana@example.com"));
         Assert.Single(await NotificacionesDeAsync(_admin));
         Assert.Single(await CorreosParaAsync("admin@example.com"));
+    }
+
+    // Hallazgo H3
+    [Fact]
+    [Trait("Requisito", "RF-NOT-02")]
+    public async Task Rechazar_SolicitanteDesactivado_NoRecibeNotificacionNiCorreo()
+    {
+        // Preparar: Luis crea la solicitud y después el Administrador lo desactiva.
+        await CrearUsuariosDePartidaAsync();
+        var creada = await GestionPermisos().CrearSolicitudAsync(_luis, "VerListadoUsuarios");
+        var desactivado = await Administracion().DesactivarAsync(_admin.Id, _luis.Id);
+
+        // Actuar
+        var rechazada = await GestionPermisos().RechazarAsync(_admin, creada.Valor!.Id, "Ya no trabaja aquí");
+
+        // Verificar: la solicitud se rechaza, pero Luis no recibe nada por ningún canal.
+        Assert.True(desactivado.Exito);
+        Assert.True(rechazada.Exito);
+        Assert.Empty(await NotificacionesDeAsync(_luis));
+        Assert.Empty(await CorreosParaAsync("luis@example.com"));
     }
 }
