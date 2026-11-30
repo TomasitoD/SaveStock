@@ -332,6 +332,181 @@ Con una solicitud pendiente y tres órdenes creadas en noviembre (dos a `Distrib
 
 Con el token de un Estándar, los mismos comandos cuentan solo sus solicitudes y sus órdenes.
 
+## Auditoría
+
+SaveStock guarda un **historial de auditoría** de los cambios importantes del Core (RF-AUD-01 a
+RF-AUD-07): quién actuó (id y correo), qué acción, sobre qué entidad y cuál de sus registros, cuándo
+(UTC) y qué había antes y después. Vive en la tabla `RegistrosAuditoria` de `savestock.db`, así que
+sobrevive a reiniciar la web y al contenedor (RD-09).
+
+| Acción | Entidad | Valor anterior → valor nuevo | Quién actúa |
+|---|---|---|---|
+| `AprobarSolicitudPermiso` | `SolicitudPermiso` | `{"Estado":"Pendiente"}` → `{"Estado":"Aplicada"}` | El Administrador |
+| `RechazarSolicitudPermiso` | `SolicitudPermiso` | `{"Estado":"Pendiente"}` → `{"Estado":"Rechazada","MotivoRechazo":"..."}` | El Administrador |
+| `SubirDocumento` | `Documento` | `{}` → `{"Nombre":..,"Tipo":..,"TamanoBytes":..}` | Quien lo sube |
+| `EliminarDocumento` | `Documento` | `{"Eliminado":false}` → `{"Eliminado":true}` | El dueño o un Administrador |
+| `CambiarRol` | `Usuario` | `{"Rol":"Estandar"}` → `{"Rol":"Administrador"}` | El Administrador |
+| `DesactivarUsuario` / `ReactivarUsuario` | `Usuario` | `{"Activo":true}` ↔ `{"Activo":false}` | El Administrador |
+| `ForzarRestablecimientoContrasena` | `Usuario` | `{}` → `{"IniciadoPor":"Administrador"}` | El Administrador |
+| `RestablecerContrasena` | `Usuario` | `{}` → `{"IniciadoPor":"Usuario"}` o `{"IniciadoPor":"Administrador"}` | El propio usuario |
+
+Los valores son JSON con **solo los campos que cambian**; `{}` significa que el dato no existía antes (o
+que no hay nada que se pueda mostrar). En los restablecimientos de contraseña `IniciadoPor` dice si el
+código lo pidió el propio usuario o lo emitió un Administrador; **nunca** se guardan la contraseña, su
+hash ni el código (RF-AUD-05). Solo se auditan entidades del Core (RD-03).
+
+> **Si ya habías ejecutado una versión anterior**, detén la web y borra `datos/` antes de arrancarla
+> (`rm -rf datos`): `EnsureCreated` no agrega la tabla `RegistrosAuditoria` a una base que ya existe.
+
+**Preparar.** Con la web corriendo y las variables `API`, `ADMIN_CORREO`, `ADMIN_CONTRASENA` y
+`CONTRASENA` de la [Preparación](#preparación) (con `.env.example`: `admin@example.com` y
+`Admin12345`). Rosa y Beto son dos usuarios Estándar:
+
+```bash
+for NOMBRE in rosa beto; do
+  curl -s -o /dev/null -X POST "$API/api/cuentas/registro" -H 'Content-Type: application/json' \
+    -d "{\"nombre\":\"$NOMBRE\",\"correo\":\"$NOMBRE@example.com\",\"contrasena\":\"$CONTRASENA\"}"
+  ENLACE=$(sqlite3 datos/savestock.db "select Cuerpo from CorreosEnCola where Destinatario='$NOMBRE@example.com' order by Id desc limit 1;" | grep -o 'http[^ ]*activar?token=[A-Za-z0-9_-]*')
+  curl -s -o /dev/null "$ENLACE"
+done
+ADMIN=$(curl -s -X POST "$API/api/sesion/iniciar" -H 'Content-Type: application/json' \
+  -d "{\"correo\":\"$ADMIN_CORREO\",\"contrasena\":\"$ADMIN_CONTRASENA\"}" | jq -r .token)
+ROSA=$(curl -s -X POST "$API/api/sesion/iniciar" -H 'Content-Type: application/json' \
+  -d "{\"correo\":\"rosa@example.com\",\"contrasena\":\"$CONTRASENA\"}" | jq -r .token)
+ADMIN_ID=$(sqlite3 datos/savestock.db "select Id from Usuarios where Correo='$ADMIN_CORREO';")
+ROSA_ID=$(sqlite3 datos/savestock.db "select Id from Usuarios where Correo='rosa@example.com';")
+BETO_ID=$(sqlite3 datos/savestock.db "select Id from Usuarios where Correo='beto@example.com';")
+```
+
+**Provocar cada evento.** Cada comando responde `200` (o `201`):
+
+```bash
+# RF-AUD-02: Rosa pide dos permisos; el Administrador aprueba uno y rechaza el otro.
+S1=$(curl -s -X POST "$API/api/permisos/solicitudes" -H "Authorization: Bearer $ROSA" \
+  -H 'Content-Type: application/json' -d '{"permiso":"VerListadoUsuarios"}' | jq .id)
+S2=$(curl -s -X POST "$API/api/permisos/solicitudes" -H "Authorization: Bearer $ROSA" \
+  -H 'Content-Type: application/json' -d '{"permiso":"RecibirOrdenesDeCompra"}' | jq .id)
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$API/api/permisos/solicitudes/$S1/aprobar" -H "Authorization: Bearer $ADMIN"
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$API/api/permisos/solicitudes/$S2/rechazar" -H "Authorization: Bearer $ADMIN" \
+  -H 'Content-Type: application/json' -d '{"motivo":"Tu área no recibe mercancía."}'
+
+# RF-AUD-03: Rosa sube un documento y lo elimina.
+echo "Factura 001" > factura.txt
+DOC=$(curl -s -X POST "$API/api/documentos" -H "Authorization: Bearer $ROSA" -F "archivo=@factura.txt;type=text/plain" | jq .id)
+curl -s -o /dev/null -w '%{http_code}\n' -X DELETE "$API/api/documentos/$DOC" -H "Authorization: Bearer $ROSA"
+
+# RF-AUD-04: el Administrador cambia el rol de Beto, lo desactiva y lo reactiva.
+curl -s -o /dev/null -w '%{http_code}\n' -X PUT "$API/api/admin/usuarios/$BETO_ID/rol" -H "Authorization: Bearer $ADMIN" \
+  -H 'Content-Type: application/json' -d '{"rol":"Administrador"}'
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$API/api/admin/usuarios/$BETO_ID/desactivar" -H "Authorization: Bearer $ADMIN"
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$API/api/admin/usuarios/$BETO_ID/reactivar" -H "Authorization: Bearer $ADMIN"
+
+# RF-AUD-05: Rosa recupera su contraseña ella misma; a Beto se la fuerza el Administrador y él define una nueva.
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$API/api/contrasena/recuperar" -H 'Content-Type: application/json' \
+  -d '{"correo":"rosa@example.com"}'
+CODIGO=$(sqlite3 datos/savestock.db "select Cuerpo from CorreosEnCola where Destinatario='rosa@example.com' order by Id desc limit 1;" | sed -n 's/^Código: //p')
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$API/api/contrasena/restablecer" -H 'Content-Type: application/json' \
+  -d "{\"correo\":\"rosa@example.com\",\"codigo\":\"$CODIGO\",\"contrasenaNueva\":\"nueva5678\"}"
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$API/api/admin/usuarios/$BETO_ID/forzar-restablecimiento" -H "Authorization: Bearer $ADMIN"
+CODIGO_BETO=$(sqlite3 datos/savestock.db "select Cuerpo from CorreosEnCola where Destinatario='beto@example.com' order by Id desc limit 1;" | sed -n 's/^Código: //p')
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$API/api/contrasena/restablecer" -H 'Content-Type: application/json' \
+  -d "{\"correo\":\"beto@example.com\",\"codigo\":\"$CODIGO_BETO\",\"contrasenaNueva\":\"otra5678\"}"
+```
+
+**Consultar el historial (RF-AUD-07).** `GET /api/admin/auditoria`, del más nuevo al más viejo:
+
+```bash
+curl -s "$API/api/admin/auditoria" -H "Authorization: Bearer $ADMIN" | jq -c '.[]'
+```
+
+Respuesta real en una base recién creada (Administrador id 1, Rosa id 2, Beto id 3; las fechas serán
+otras):
+
+```json
+{"id":10,"usuarioId":3,"usuarioCorreo":"beto@example.com","accion":"RestablecerContrasena","entidad":"Usuario","entidadId":3,"fecha":"2026-11-30T01:44:42.0857Z","valorAnterior":"{}","valorNuevo":"{\"IniciadoPor\":\"Administrador\"}"}
+{"id":9,"usuarioId":1,"usuarioCorreo":"admin@example.com","accion":"ForzarRestablecimientoContrasena","entidad":"Usuario","entidadId":3,"fecha":"2026-11-30T01:44:42.058532Z","valorAnterior":"{}","valorNuevo":"{\"IniciadoPor\":\"Administrador\"}"}
+{"id":8,"usuarioId":2,"usuarioCorreo":"rosa@example.com","accion":"RestablecerContrasena","entidad":"Usuario","entidadId":2,"fecha":"2026-11-30T01:44:42.033311Z","valorAnterior":"{}","valorNuevo":"{\"IniciadoPor\":\"Usuario\"}"}
+{"id":7,"usuarioId":1,"usuarioCorreo":"admin@example.com","accion":"ReactivarUsuario","entidad":"Usuario","entidadId":3,"fecha":"2026-11-30T01:44:41.978607Z","valorAnterior":"{\"Activo\":false}","valorNuevo":"{\"Activo\":true}"}
+{"id":6,"usuarioId":1,"usuarioCorreo":"admin@example.com","accion":"DesactivarUsuario","entidad":"Usuario","entidadId":3,"fecha":"2026-11-30T01:44:41.965207Z","valorAnterior":"{\"Activo\":true}","valorNuevo":"{\"Activo\":false}"}
+{"id":5,"usuarioId":1,"usuarioCorreo":"admin@example.com","accion":"CambiarRol","entidad":"Usuario","entidadId":3,"fecha":"2026-11-30T01:44:41.955036Z","valorAnterior":"{\"Rol\":\"Estandar\"}","valorNuevo":"{\"Rol\":\"Administrador\"}"}
+{"id":4,"usuarioId":2,"usuarioCorreo":"rosa@example.com","accion":"EliminarDocumento","entidad":"Documento","entidadId":1,"fecha":"2026-11-30T01:44:41.941644Z","valorAnterior":"{\"Eliminado\":false}","valorNuevo":"{\"Eliminado\":true}"}
+{"id":3,"usuarioId":2,"usuarioCorreo":"rosa@example.com","accion":"SubirDocumento","entidad":"Documento","entidadId":1,"fecha":"2026-11-30T01:44:41.922205Z","valorAnterior":"{}","valorNuevo":"{\"Nombre\":\"factura.txt\",\"Tipo\":\"text/plain\",\"TamanoBytes\":12}"}
+{"id":2,"usuarioId":1,"usuarioCorreo":"admin@example.com","accion":"RechazarSolicitudPermiso","entidad":"SolicitudPermiso","entidadId":2,"fecha":"2026-11-30T01:44:41.901325Z","valorAnterior":"{\"Estado\":\"Pendiente\"}","valorNuevo":"{\"Estado\":\"Rechazada\",\"MotivoRechazo\":\"Tu área no recibe mercancía.\"}"}
+{"id":1,"usuarioId":1,"usuarioCorreo":"admin@example.com","accion":"AprobarSolicitudPermiso","entidad":"SolicitudPermiso","entidadId":1,"fecha":"2026-11-30T01:44:41.8839Z","valorAnterior":"{\"Estado\":\"Pendiente\"}","valorNuevo":"{\"Estado\":\"Aplicada\"}"}
+```
+
+**Filtros.** Se pueden combinar; los que no se envían no filtran. `desde` y `hasta` son días
+`AAAA-MM-DD` en UTC y **los dos se incluyen completos** (`hasta=2026-11-30` abarca todo el 30):
+
+```bash
+HOY=$(date -u +%F)
+curl -s "$API/api/admin/auditoria?usuarioId=$ROSA_ID" -H "Authorization: Bearer $ADMIN" | jq -c '.[] | [.accion, .entidadId]'
+curl -s "$API/api/admin/auditoria?entidad=Documento" -H "Authorization: Bearer $ADMIN" | jq -c '.[] | [.accion, .usuarioCorreo]'
+curl -s "$API/api/admin/auditoria?desde=$HOY&hasta=$HOY" -H "Authorization: Bearer $ADMIN" | jq length
+curl -s "$API/api/admin/auditoria?hasta=2020-01-01" -H "Authorization: Bearer $ADMIN" | jq length
+curl -s "$API/api/admin/auditoria?usuarioId=$ADMIN_ID&entidad=Usuario&desde=$HOY" -H "Authorization: Bearer $ADMIN" | jq -c '.[] | [.accion, .entidadId]'
+```
+
+| Filtro | Resultado |
+|---|---|
+| `usuarioId` = Rosa | Lo que hizo Rosa: `RestablecerContrasena`, `EliminarDocumento`, `SubirDocumento` |
+| `entidad=Documento` | Solo `EliminarDocumento` y `SubirDocumento` (los dos de `rosa@example.com`) |
+| `desde` y `hasta` = hoy | `10`: todo lo de hoy, incluido lo de hace un momento |
+| `hasta=2020-01-01` | `0` |
+| Administrador + `Usuario` + desde hoy | `ForzarRestablecimientoContrasena`, `ReactivarUsuario`, `DesactivarUsuario`, `CambiarRol` |
+
+**Rechazos (RF-AUD-07, RD-06, RD-07).** El historial es solo del Administrador; el rechazo lo hace el
+servidor aunque la petición se arme a mano:
+
+```bash
+ROSA=$(curl -s -X POST "$API/api/sesion/iniciar" -H 'Content-Type: application/json' \
+  -d '{"correo":"rosa@example.com","contrasena":"nueva5678"}' | jq -r .token)
+curl -s -w ' -> %{http_code}\n' "$API/api/admin/auditoria" -H "Authorization: Bearer $ROSA"
+curl -s -w ' -> %{http_code}\n' "$API/api/admin/auditoria"
+curl -s -w ' -> %{http_code}\n' "$API/api/admin/auditoria?usuarioId=abc" -H "Authorization: Bearer $ADMIN"
+curl -s -w ' -> %{http_code}\n' "$API/api/admin/auditoria?entidad=OrdenDeCompra" -H "Authorization: Bearer $ADMIN"
+curl -s -w ' -> %{http_code}\n' "$API/api/admin/auditoria?desde=2026-13-01" -H "Authorization: Bearer $ADMIN"
+curl -s -w ' -> %{http_code}\n' "$API/api/admin/auditoria?desde=2026-12-01&hasta=2026-11-01" -H "Authorization: Bearer $ADMIN"
+```
+
+| Caso | Respuesta |
+|---|---|
+| Rosa (Estándar) | `{"mensaje":"No tienes permiso para realizar esta operación."} -> 403` |
+| Sin sesión | `{"mensaje":"Necesitas iniciar sesión."} -> 401` |
+| `usuarioId` que no es un número (o `0`) | `{"mensaje":"El filtro «usuarioId» debe ser un número mayor que cero."} -> 400` |
+| Entidad que no se audita | `{"mensaje":"El filtro «entidad» no es válido. Usa SolicitudPermiso, Documento o Usuario."} -> 400` |
+| Fecha mal escrita | `{"mensaje":"La fecha «desde» no es válida. Usa el formato AAAA-MM-DD."} -> 400` |
+| `desde` después de `hasta` | `{"mensaje":"La fecha «desde» no puede ser posterior a «hasta»."} -> 400` |
+
+**No se puede editar ni borrar (RF-AUD-06).** La única ruta es el `GET`; no existe ninguna operación
+de edición ni de borrado, ni en la API ni en el servicio (`ServicioAuditoria` solo tiene `Registrar` y
+`ListarAsync`), y las propiedades de `RegistroAuditoria` solo se asignan al crearlo:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -X DELETE "$API/api/admin/auditoria/1" -H "Authorization: Bearer $ADMIN"
+curl -s -o /dev/null -w '%{http_code}\n' -X PUT "$API/api/admin/auditoria/1" -H "Authorization: Bearer $ADMIN" \
+  -H 'Content-Type: application/json' -d '{}'
+curl -s -o /dev/null -w '%{http_code}\n' -X DELETE "$API/api/admin/auditoria" -H "Authorization: Bearer $ADMIN"
+sqlite3 datos/savestock.db "select count(*) from RegistrosAuditoria;"
+```
+
+Responde `404`, `404` (esas rutas no existen), `405` (la ruta solo acepta `GET`) y `10`: el historial
+sigue completo. Para ver que no hay contraseñas ni códigos guardados:
+
+```bash
+sqlite3 datos/savestock.db "select Id, UsuarioCorreo, Accion, ValorAnterior, ValorNuevo from RegistrosAuditoria where Accion like '%Contrasena%';"
+```
+
+```text
+8|rosa@example.com|RestablecerContrasena|{}|{"IniciadoPor":"Usuario"}
+9|admin@example.com|ForzarRestablecimientoContrasena|{}|{"IniciadoPor":"Administrador"}
+10|beto@example.com|RestablecerContrasena|{}|{"IniciadoPor":"Administrador"}
+```
+
+**Dónde está:** `src/SaveStock.Core/Auditoria/` (`RegistroAuditoria`, `ServicioAuditoria`) y
+`src/SaveStock.Web/Endpoints/AuditoriaEndpoints.cs`. Cada servicio auditado llama a
+`ServicioAuditoria.Registrar` justo antes de su `SaveChanges`.
+
 ## Requisitos
 
 - Con Docker (recomendado): solo Docker, ver [Contenedor](#contenedor).
