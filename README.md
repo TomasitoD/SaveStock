@@ -42,7 +42,7 @@ ninguna base a mano.
 ```bash
 git clone https://github.com/TomasitoD/SaveStock.git
 cd SaveStock
-git checkout practica-5
+git checkout asignacion-4
 cp .env.example .env
 docker compose up --build
 ```
@@ -657,6 +657,18 @@ fila de las tablas de `docs/maquina-de-estados.md` y por los estados terminales.
 integración con Gestión de permisos** es
 `tests/SaveStock.Tests/Integracion/InventarioConGestionPermisosTests.cs`: usa los dos servicios reales,
 sin dobles y sin levantar la aplicación.
+
+### Pruebas de la auditoría (Asignación 4)
+
+Están en `tests/SaveStock.Tests/Unitarias/Auditoria/` (una prueba por cada tipo de evento auditado que
+verifica todos los campos del registro, incluidos el valor anterior y el nuevo, y que ningún registro
+guarda contraseñas ni códigos) y `tests/SaveStock.Tests/Integracion/AuditoriaTests.cs` (el Estándar
+recibe 403, los filtros inválidos 400, y bajo `/api/admin/auditoria` solo existe `GET`). Se ejecutan con
+el mismo `dotnet test`; para correr solo esas:
+
+```bash
+dotnet test --filter "FullyQualifiedName~Auditoria"
+```
 
 ### Pruebas de regresión de la Asignación 3
 
@@ -1776,6 +1788,14 @@ tests/SaveStock.Tests/     Unitarias/, Integracion/, Apoyo/
 ```
 
 ## Entrega
+
+La Asignación 4 (historial de auditoría, pieza 6 del Core) se entrega en la etiqueta `asignacion-4`
+(versión `6.0.0`). Cómo provocar cada evento y consultar el historial está en [Auditoría](#auditoría), y la
+bitácora con el paralelo con git en `docs/bitacora-asignacion-4.md`:
+
+```bash
+git checkout asignacion-4
+```
 
 La Asignación 3 (auditoría de lo delegado en la Práctica 5) se entrega en la etiqueta `asignacion-3`
 (versión `5.0.1`). La bitácora está en `docs/bitacora-asignacion-3.md` y las pruebas de regresión de

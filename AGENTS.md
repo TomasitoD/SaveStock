@@ -77,6 +77,15 @@ Cada regla viene de un defecto real que pasó la primera revisión (ver `docs/bi
   usuario desactivado, quien actúa es también destinatario, sin datos en el rango, el último día del
   rango, ningún Administrador activo.
 
+## Reglas aprendidas del historial de auditoría (Asignación 4)
+
+Ver `docs/bitacora-asignacion-4.md`.
+
+- **Se audita lo que cambia, no lo que se llama.** Una operación sin efecto (mismo rol, reactivar a un
+  activo) responde igual, pero no deja registro: el valor anterior y el nuevo de un registro nunca son
+  iguales.
+- **Cada commit compila por sí solo** (`dotnet build` en cada uno antes de abrir el PR), no solo el último.
+
 ## Restricciones
 
 - **Nunca leas, muestres ni modifiques el archivo `.env`.** Tiene credenciales reales. Si necesitas un
