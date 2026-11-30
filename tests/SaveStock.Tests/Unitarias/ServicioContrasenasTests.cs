@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using SaveStock.Core.Auditoria;
 using SaveStock.Core.Comun;
 using SaveStock.Core.ControlAcceso.Contrasenas;
 using SaveStock.Core.ControlAcceso.Entidades;
@@ -25,7 +26,7 @@ public sealed partial class ServicioContrasenasTests : IDisposable
     private ServicioContrasenas CrearServicio()
     {
         var db = _base.CrearContexto();
-        return new ServicioContrasenas(db, _reloj, new GestorSesiones(db, _reloj), new CorreoCola(db, _reloj), _configuracion);
+        return new ServicioContrasenas(db, _reloj, new GestorSesiones(db, _reloj), new CorreoCola(db, _reloj), _configuracion, new ServicioAuditoria(db, _reloj));
     }
 
     private GestorSesiones CrearGestor() => new(_base.CrearContexto(), _reloj);
@@ -282,11 +283,12 @@ public sealed partial class ServicioContrasenasTests : IDisposable
     [Fact]
     public async Task Forzar_invalida_la_contrasena_y_las_sesiones_y_encola_un_codigo_que_sirve()
     {
+        var admin = await _base.CrearUsuarioAsync("admin@negocio.com", rol: Rol.Administrador);
         var ana = await _base.CrearUsuarioAsync("ana@negocio.com");
         var sesion = await CrearGestor().CrearAsync(ana);
         var codigoViejo = await PedirCodigoAsync("ana@negocio.com");
 
-        var resultado = await CrearServicio().ForzarRestablecimientoAsync(ana.Id);
+        var resultado = await CrearServicio().ForzarRestablecimientoAsync(admin.Id, ana.Id);
 
         Assert.True(resultado.Exito);
         Assert.False(HasherContrasenas.Verificar(ContrasenaInicial, (await LeerUsuarioAsync(ana.Id)).HashContrasena));
@@ -313,7 +315,9 @@ public sealed partial class ServicioContrasenasTests : IDisposable
     [Fact]
     public async Task Forzar_con_un_id_inexistente_da_no_encontrado()
     {
-        var resultado = await CrearServicio().ForzarRestablecimientoAsync(999);
+        var admin = await _base.CrearUsuarioAsync("admin@negocio.com", rol: Rol.Administrador);
+
+        var resultado = await CrearServicio().ForzarRestablecimientoAsync(admin.Id, 999);
 
         Assert.False(resultado.Exito);
         Assert.Equal(TipoError.NoEncontrado, resultado.TipoError);

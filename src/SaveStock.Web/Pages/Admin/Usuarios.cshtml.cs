@@ -47,7 +47,7 @@ public class UsuariosModel : PaginaSaveStock
         EjecutarAsync(Operacion.ReactivarUsuario, () => _administracion.ReactivarAsync(UsuarioActual!.Id, id));
 
     public Task<IActionResult> OnPostForzarRestablecimientoAsync(int id) =>
-        EjecutarAsync(Operacion.ForzarRestablecimiento, () => _contrasenas.ForzarRestablecimientoAsync(id));
+        EjecutarAsync(Operacion.ForzarRestablecimiento, () => _contrasenas.ForzarRestablecimientoAsync(UsuarioActual!.Id, id));
 
     /// <summary>
     /// Autoriza la operación del botón y, solo si pasa, llama al servicio y muestra su mensaje
