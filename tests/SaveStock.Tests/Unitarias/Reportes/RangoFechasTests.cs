@@ -86,4 +86,21 @@ public class RangoFechasTests
         Assert.Equal(TipoError.Validacion, resultado.TipoError);
         Assert.Equal(RangoFechas.MensajeRangoInvertido, resultado.Mensaje);
     }
+
+    // Hallazgo H1: hasta=9999-12-31 provocaba un 500, porque sumarle un día se salía del rango de DateTime.
+    [Fact]
+    [Trait("Requisito", "RF-REP-05")]
+    public void Crear_HastaElUltimoDiaPosible_EsValidoYNoTieneLimiteSuperior()
+    {
+        // Preparar
+        var ultimoDia = "9999-12-31";
+
+        // Actuar
+        var resultado = RangoFechas.Crear("2026-11-01", ultimoDia);
+
+        // Verificar: el último día representable incluido completo es lo mismo que no tener límite.
+        Assert.True(resultado.Exito);
+        Assert.Equal(new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc), resultado.Valor!.DesdeUtc);
+        Assert.Null(resultado.Valor.HastaExclusivoUtc);
+    }
 }

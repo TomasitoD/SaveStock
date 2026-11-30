@@ -45,7 +45,11 @@ public record RangoFechas(DateTime? DesdeUtc, DateTime? HastaExclusivoUtc)
                 return Resultado<RangoFechas>.Error(TipoError.Validacion, MensajeHastaInvalida);
             }
 
-            hastaExclusivoUtc = DateTime.SpecifyKind(dia, DateTimeKind.Utc).AddDays(1);
+            // El 9999-12-31 no tiene "día siguiente" en DateTime: incluirlo completo es lo mismo que
+            // no poner límite superior (hallazgo H1).
+            hastaExclusivoUtc = dia.Date == DateTime.MaxValue.Date
+                ? null
+                : DateTime.SpecifyKind(dia, DateTimeKind.Utc).AddDays(1);
         }
 
         if (desdeUtc is not null && hastaExclusivoUtc is not null && desdeUtc >= hastaExclusivoUtc)

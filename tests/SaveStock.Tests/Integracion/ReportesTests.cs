@@ -80,6 +80,23 @@ public class ReportesTests : IClassFixture<SaveStockFactory>
         Assert.Equal(mensaje, (await LeerJsonAsync(respuesta)).GetProperty("mensaje").GetString());
     }
 
+    // Hallazgo H1: una fecha extrema en el filtro respondía 500 en vez de una respuesta controlada (RD-07, RD-08).
+    [Theory]
+    [Trait("Requisito", "RF-REP-05")]
+    [InlineData(RutaSolicitudes)]
+    [InlineData(RutaCompras)]
+    public async Task Reporte_HastaElUltimoDiaPosible_Responde200(string ruta)
+    {
+        // Preparar
+        using var cliente = await _fabrica.ClienteConSesionAsync(await CrearAsync("admin", Rol.Administrador));
+
+        // Actuar
+        var respuesta = await cliente.GetAsync($"{ruta}?desde=0001-01-01&hasta=9999-12-31");
+
+        // Verificar
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+    }
+
     [Fact]
     [Trait("Requisito", "RF-REP-04")]
     public async Task SolicitudesPorEstado_Estandar_CuentaSoloLasSuyas()
