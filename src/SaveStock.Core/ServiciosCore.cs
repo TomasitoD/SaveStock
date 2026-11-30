@@ -10,6 +10,7 @@ using SaveStock.Core.Correo;
 using SaveStock.Core.Datos;
 using SaveStock.Core.Documentos;
 using SaveStock.Core.GestionPermisos;
+using SaveStock.Core.Reportes;
 
 namespace SaveStock.Core;
 
@@ -41,6 +42,9 @@ public static class ServiciosCore
         services.AddCorreo();
         services.AddGestionPermisos();
         services.AddDocumentos();
+
+        // Reportes (#72)
+        services.AddReportes();
 
         return services;
     }

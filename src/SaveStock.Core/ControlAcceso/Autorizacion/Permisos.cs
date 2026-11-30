@@ -42,6 +42,10 @@ public static class Permisos
         [Operacion.DescargarDocumento] = NivelAcceso.Autenticado,
         [Operacion.EliminarDocumento] = NivelAcceso.Autenticado,
 
+        // Reportes (#72): exigen sesión; que un Estándar vea solo lo suyo lo aplica cada servicio de reportes (RF-REP-04).
+        [Operacion.ConsultarReporteSolicitudesPermiso] = NivelAcceso.Autenticado,
+        [Operacion.ConsultarReporteComprasPorProveedor] = NivelAcceso.Autenticado,
+
         [Operacion.ListarUsuarios] = NivelAcceso.Administrador,
         [Operacion.CambiarRol] = NivelAcceso.Administrador,
         [Operacion.DesactivarUsuario] = NivelAcceso.Administrador,

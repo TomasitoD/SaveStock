@@ -58,6 +58,9 @@ app.MapOrdenesDeCompraEndpoints();
 app.MapDocumentosEndpoints();
 app.MapColaCorreosEndpoints(); // Cola de correos (#71)
 
+// Reportes (#72)
+app.MapReportesEndpoints();
+
 app.Run();
 
 /// <summary>Visible para las pruebas de integración (WebApplicationFactory&lt;Program&gt;).</summary>
