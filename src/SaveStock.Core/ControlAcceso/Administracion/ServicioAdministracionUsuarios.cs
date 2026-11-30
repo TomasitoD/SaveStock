@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SaveStock.Core.Auditoria;
 using SaveStock.Core.Comun;
 using SaveStock.Core.ControlAcceso.Entidades;
 using SaveStock.Core.ControlAcceso.Sesiones;
@@ -19,14 +20,17 @@ public class ServicioAdministracionUsuarios
     public const string MensajePropiaDesactivacion = "No puedes desactivar tu propia cuenta.";
     public const string MensajeDesactivado = "El usuario fue desactivado y sus sesiones se cerraron.";
     public const string MensajeReactivado = "El usuario fue reactivado.";
+    public const string MensajeAdministradorNoExiste = "No existe el usuario que hace el cambio.";
 
     private readonly CoreDbContext _db;
     private readonly GestorSesiones _gestorSesiones;
+    private readonly ServicioAuditoria _auditoria; // Auditoría (#76)
 
-    public ServicioAdministracionUsuarios(CoreDbContext db, GestorSesiones gestorSesiones)
+    public ServicioAdministracionUsuarios(CoreDbContext db, GestorSesiones gestorSesiones, ServicioAuditoria auditoria)
     {
         _db = db;
         _gestorSesiones = gestorSesiones;
+        _auditoria = auditoria;
     }
 
     /// <summary>Todos los usuarios con su rol y estado, ordenados por id (RF-CA-21).</summary>
@@ -66,7 +70,21 @@ public class ServicioAdministracionUsuarios
             return Resultado.Error(TipoError.NoEncontrado, MensajeUsuarioNoExiste);
         }
 
+        // Auditoría (#76): el registro necesita el correo de quien hace el cambio.
+        var administrador = await _db.Usuarios.FindAsync(idAdministrador);
+        if (administrador is null)
+        {
+            return Resultado.Error(TipoError.NoEncontrado, MensajeAdministradorNoExiste);
+        }
+
+        var rolAnterior = usuario.Rol;
         usuario.Rol = rolNuevo.Value;
+
+        // Auditoría (#76, RF-AUD-04): se guarda en el mismo SaveChanges que el cambio de rol.
+        _auditoria.Registrar(
+            administrador, AccionAuditoria.CambiarRol, EntidadAuditada.Usuario, usuario.Id,
+            anterior: new { Rol = rolAnterior.ToString() },
+            nuevo: new { Rol = usuario.Rol.ToString() });
         await _db.SaveChangesAsync();
         return Resultado.Ok(MensajeRolCambiado);
     }
@@ -88,7 +106,21 @@ public class ServicioAdministracionUsuarios
             return Resultado.Error(TipoError.NoEncontrado, MensajeUsuarioNoExiste);
         }
 
+        // Auditoría (#76): el registro necesita el correo de quien hace el cambio.
+        var administrador = await _db.Usuarios.FindAsync(idAdministrador);
+        if (administrador is null)
+        {
+            return Resultado.Error(TipoError.NoEncontrado, MensajeAdministradorNoExiste);
+        }
+
+        var activoAnterior = usuario.Activo;
         usuario.Activo = false;
+
+        // Auditoría (#76, RF-AUD-04): se guarda en el mismo SaveChanges que la desactivación.
+        _auditoria.Registrar(
+            administrador, AccionAuditoria.DesactivarUsuario, EntidadAuditada.Usuario, usuario.Id,
+            anterior: new { Activo = activoAnterior },
+            nuevo: new { Activo = usuario.Activo });
         await _db.SaveChangesAsync();
 
         // Con Activo=false GestorSesiones ya rechaza sus tokens; además las marcamos revocadas
@@ -98,7 +130,9 @@ public class ServicioAdministracionUsuarios
     }
 
     /// <summary>Vuelve a activar a un usuario desactivado (RF-CA-20). Tiene que iniciar sesión de nuevo.</summary>
-    public async Task<Resultado> ReactivarAsync(int idUsuario)
+    /// <param name="idAdministrador">Quién hace el cambio (el usuario de la sesión), para la auditoría.</param>
+    /// <param name="idUsuario">A quién se reactiva.</param>
+    public async Task<Resultado> ReactivarAsync(int idAdministrador, int idUsuario)
     {
         var usuario = await _db.Usuarios.FindAsync(idUsuario);
         if (usuario is null)
@@ -106,7 +140,21 @@ public class ServicioAdministracionUsuarios
             return Resultado.Error(TipoError.NoEncontrado, MensajeUsuarioNoExiste);
         }
 
+        // Auditoría (#76): el registro necesita el correo de quien hace el cambio.
+        var administrador = await _db.Usuarios.FindAsync(idAdministrador);
+        if (administrador is null)
+        {
+            return Resultado.Error(TipoError.NoEncontrado, MensajeAdministradorNoExiste);
+        }
+
+        var activoAnterior = usuario.Activo;
         usuario.Activo = true;
+
+        // Auditoría (#76, RF-AUD-04): se guarda en el mismo SaveChanges que la reactivación.
+        _auditoria.Registrar(
+            administrador, AccionAuditoria.ReactivarUsuario, EntidadAuditada.Usuario, usuario.Id,
+            anterior: new { Activo = activoAnterior },
+            nuevo: new { Activo = usuario.Activo });
         await _db.SaveChangesAsync();
         return Resultado.Ok(MensajeReactivado);
     }
