@@ -25,6 +25,12 @@ empaqueta todo para que levante con **un solo comando de Docker** (ver [Contened
 integra una **API externa** de tasa de cambio para calcular el total en dólares de una orden (ver
 [API externa](#api-externa)).
 
+La **Práctica 5** agrega la cuarta y la quinta pieza del Core: las **notificaciones** (bandeja interna y
+correo por la cola, con el correo desactivable, ver [Notificaciones](#notificaciones)) y los **reportes
+con agregación** filtrables por fechas (ver [Reportes](#reportes)), y completa la **cola de correos** con
+reintentos limitados, estado `Fallido` y consulta para el Administrador (ver la
+[sección 5](#5-correo-por-cola-con-el-servidor-smtp-apagado-rf-not-08-rf-not-09-rf-not-10-rf-not-11-rf-not-12-rf-not-13)).
+
 Todos los comandos de este README se ejecutan **desde la raíz del repositorio**.
 
 ## Contenedor
@@ -36,7 +42,7 @@ ninguna base a mano.
 ```bash
 git clone https://github.com/TomasitoD/SaveStock.git
 cd SaveStock
-git checkout practica-4
+git checkout practica-5
 cp .env.example .env
 docker compose up --build
 ```
@@ -1578,6 +1584,14 @@ tests/SaveStock.Tests/     Unitarias/, Integracion/, Apoyo/
 ```
 
 ## Entrega
+
+La Práctica 5 se entrega en la etiqueta `practica-5` (versión `5.0.0`). El archivo de contexto es
+`AGENTS.md` y los criterios de aceptación están en `docs/criterios-notificaciones-reportes.md`; los dos
+se agregaron antes del primer commit de notificaciones. Se arranca como dice [Contenedor](#contenedor):
+
+```bash
+git checkout practica-5
+```
 
 La Práctica 4 se entrega en la etiqueta `practica-4` (versión `4.0.0`). Se arranca como dice
 [Contenedor](#contenedor):
