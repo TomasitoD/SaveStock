@@ -238,6 +238,13 @@ enseguida, aunque el servidor SMTP no esté disponible. El envío lo hace este p
 ejecutarlo dos veces no manda nada dos veces (RF-NOT-12). Si falta alguna variable `SMTP_*`, el enviador
 lo dice y termina con código de salida 1.
 
+Si un correo no sale (por ejemplo, el servidor SMTP no responde), queda `Pendiente` y se reintenta en la
+próxima ejecución, **hasta un máximo de 3 intentos**. Después del 3.er fallo queda `Fallido` con el
+motivo en `UltimoError` y ya no se vuelve a intentar (RF-NOT-10). Un Administrador ve la cola en
+`GET /api/admin/correos` (RF-NOT-11). Si tu `datos/` es de una versión anterior, bórrala antes de correr:
+la tabla `CorreosEnCola` ahora tiene la columna `FechaUltimoIntento` y `EnsureCreated` no altera una base
+existente.
+
 ### Interfaz web
 
 Además de la API, la web tiene páginas para usar el sistema desde el navegador:
@@ -824,11 +831,15 @@ curl -s -w ' -> %{http_code}\n' "$API/api/sesion/yo" -H "Authorization: Bearer $
 
 Desde aquí tu contraseña es `otra9999`.
 
-### 5. Correo por cola con el servidor SMTP apagado (RF-NOT-08, RF-NOT-09, RF-NOT-12, RF-NOT-13)
+### 5. Correo por cola con el servidor SMTP apagado (RF-NOT-08, RF-NOT-09, RF-NOT-10, RF-NOT-11, RF-NOT-12, RF-NOT-13)
 
 La web nunca se conecta al servidor SMTP: solo encola. Para simular que el servidor no responde, el
 enviador se ejecuta con `SMTP_HOST` apuntando a un servidor que no existe. La variable del comando gana
 sobre la del `.env`, así que tu configuración real no cambia.
+
+Un correo que no se pudo enviar se reintenta en las siguientes ejecuciones del enviador, **hasta un
+máximo de 3 intentos** (`ProcesadorColaCorreos.MaximoIntentos`). Si el 3.er intento también falla, el
+correo queda `Fallido` con el motivo en `UltimoError` y el enviador ya no lo vuelve a tomar (RF-NOT-10).
 
 **5.1 Registrar un usuario con el SMTP apagado.** También se pide una recuperación de tu correo, para
 ver después que te llega una sola vez.
@@ -838,25 +849,26 @@ curl -s -w ' -> %{http_code}\n' -X POST "$API/api/cuentas/registro" -H 'Content-
   -d "{\"nombre\":\"Sin SMTP\",\"correo\":\"sinsmtp@example.com\",\"contrasena\":\"$CONTRASENA\"}"
 curl -s -w ' -> %{http_code}\n' -X POST "$API/api/contrasena/recuperar" -H 'Content-Type: application/json' \
   -d "{\"correo\":\"$CORREO\"}"
-sqlite3 datos/savestock.db "select Id, Destinatario, Estado, Intentos, FechaEnvio, UltimoError from CorreosEnCola where Estado <> 'Enviado';"
+sqlite3 datos/savestock.db "select Id, Destinatario, Estado, Intentos, FechaUltimoIntento, FechaEnvio, UltimoError from CorreosEnCola where Estado <> 'Enviado';"
 ```
 
 El registro termina bien (`-> 201`) y los dos correos quedan en la cola como `Pendiente`, con
-`Intentos` en `0`.
+`Intentos` en `0` y `FechaUltimoIntento` vacía.
 
 **5.2 Ejecutar el enviador dos veces sin servidor.**
 
 ```bash
 SMTP_HOST=smtp.invalido dotnet run --project src/SaveStock.Enviador
 SMTP_HOST=smtp.invalido dotnet run --project src/SaveStock.Enviador
-sqlite3 datos/savestock.db "select Id, Destinatario, Estado, Intentos, FechaEnvio, UltimoError from CorreosEnCola where Estado <> 'Enviado';"
+sqlite3 datos/savestock.db "select Id, Destinatario, Estado, Intentos, FechaUltimoIntento, FechaEnvio, UltimoError from CorreosEnCola where Estado <> 'Enviado';"
 ```
 
 Cada ejecución imprime, por cada correo,
 `No se pudo enviar el correo N a sinsmtp@example.com: No se pudo conectar con el servidor SMTP smtp.invalido:587. Queda Pendiente.`
 y termina con `Enviados: 0, fallidos: 2, pendientes: 2` (más, si quedaban otros pendientes de antes).
-En la base siguen `Pendiente`, con `Intentos` en `2` y el error en `UltimoError`. Nada se perdió y no
-hubo traza.
+En la base siguen `Pendiente`, con `Intentos` en `2`, la hora del segundo intento en
+`FechaUltimoIntento` y el error en `UltimoError`. Nada se perdió y no hubo traza. Todavía les queda un
+intento: por eso siguen `Pendiente` y no `Fallido`.
 
 **5.3 Volver a encender el servidor y ejecutar el enviador dos veces.**
 
@@ -882,6 +894,56 @@ Con `SMTP_HOST` vacía, el enviador responde
 `Falta configurar SMTP_HOST. Agrégalas al archivo .env (mira .env.example) o como variables de entorno.`
 y `código de salida: 1`: las credenciales solo salen del entorno o del `.env`. En el repositorio solo está `.env.example`, sin valores, y el `.env` nunca se
 subió (el `git log` sale vacío).
+
+**5.5 Agotar los 3 intentos con el servidor apagado (RF-NOT-10).** Se registra otro usuario y se
+ejecuta el enviador tres veces sin servidor, y una cuarta con el servidor de vuelta.
+
+```bash
+curl -s -w ' -> %{http_code}\n' -X POST "$API/api/cuentas/registro" -H 'Content-Type: application/json' \
+  -d "{\"nombre\":\"Sin suerte\",\"correo\":\"fallido@example.com\",\"contrasena\":\"$CONTRASENA\"}"
+SMTP_HOST=smtp.invalido dotnet run --project src/SaveStock.Enviador
+SMTP_HOST=smtp.invalido dotnet run --project src/SaveStock.Enviador
+SMTP_HOST=smtp.invalido dotnet run --project src/SaveStock.Enviador
+sqlite3 datos/savestock.db "select Id, Destinatario, Estado, Intentos, FechaUltimoIntento, UltimoError from CorreosEnCola where Destinatario='fallido@example.com';"
+dotnet run --project src/SaveStock.Enviador
+```
+
+| Ejecución | Lo que imprime el enviador |
+|---|---|
+| 1.ª | `No se pudo enviar el correo N a fallido@example.com: No se pudo conectar con el servidor SMTP smtp.invalido:587. Queda Pendiente.` |
+| 2.ª | Lo mismo, `Queda Pendiente.` |
+| 3.ª | `... Queda Fallido.` y `Enviados: 0, fallidos: 1, pendientes: 0` |
+| 4.ª (servidor encendido) | `Enviados: 0, fallidos: 0, pendientes: 0`: ya no lo intenta |
+
+En la base el correo queda `Fallido` con `Intentos` en `3`, la hora del tercer intento en
+`FechaUltimoIntento` y el motivo en `UltimoError` (sin credenciales ni traza). La 4.ª ejecución no lo
+toca: sigue `Fallido` con `Intentos` en `3`.
+
+**5.6 Consultar la cola como Administrador (RF-NOT-11, RD-06).** La cola se puede ver por la API sin
+abrir la base. Cada correo trae `id`, `destinatario`, `asunto`, `estado`, `intentos`, `fechaCreacion`,
+`fechaUltimoIntento`, `fechaEnvio` y `ultimoError`, del más nuevo al más viejo. **Nunca trae el
+cuerpo**, porque ahí van los enlaces de activación y los códigos de recuperación.
+
+```bash
+ADMIN=$(curl -s -X POST "$API/api/sesion/iniciar" -H 'Content-Type: application/json' \
+  -d "{\"correo\":\"$ADMIN_CORREO\",\"contrasena\":\"$ADMIN_CONTRASENA\"}" | jq -r .token)
+TOKEN=$(curl -s -X POST "$API/api/sesion/iniciar" -H 'Content-Type: application/json' \
+  -d "{\"correo\":\"$CORREO\",\"contrasena\":\"otra9999\"}" | jq -r .token)
+
+curl -s -w ' -> %{http_code}\n' "$API/api/admin/correos" -H "Authorization: Bearer $ADMIN"
+curl -s -w ' -> %{http_code}\n' "$API/api/admin/correos?estado=Fallido" -H "Authorization: Bearer $ADMIN"
+curl -s -w ' -> %{http_code}\n' "$API/api/admin/correos?estado=Perdido" -H "Authorization: Bearer $ADMIN"
+curl -s -w ' -> %{http_code}\n' "$API/api/admin/correos" -H "Authorization: Bearer $TOKEN"
+curl -s -w ' -> %{http_code}\n' "$API/api/admin/correos"
+```
+
+| Caso | Respuesta |
+|---|---|
+| Administrador, toda la cola | `[{"id":...,"destinatario":"fallido@example.com","asunto":"Activa tu cuenta de SaveStock","estado":"Fallido","intentos":3,...}, ...] -> 200` |
+| Administrador, `?estado=Fallido` | Solo los correos `Fallido`, como el de 5.5 `-> 200` |
+| Un estado que no existe | `{"mensaje":"El estado no es válido. Estados válidos: Pendiente, Enviando, Enviado, Fallido."} -> 400` |
+| Un Estándar (tu cuenta) | `{"mensaje":"No tienes permiso para realizar esta operación."} -> 403` |
+| Sin token | `{"mensaje":"Necesitas iniciar sesión."} -> 401` |
 
 ### 6. Reiniciar la aplicación (RD-09)
 
@@ -1286,6 +1348,8 @@ descarga, y `duena@example.com` inicia sesión.
 | RF-CA-09 a RF-CA-13, RF-CA-22 (recuperación, restablecimiento, cambio) | `src/SaveStock.Core/ControlAcceso/Contrasenas/ServicioContrasenas.cs` |
 | RF-NOT-08 (encolar el correo) | `src/SaveStock.Core/Correo/CorreoCola.cs` y `CorreoEnCola.cs` |
 | RF-NOT-09, RF-NOT-12 (enviador independiente, sin duplicados) | `src/SaveStock.Core/Correo/ProcesadorColaCorreos.cs` y `src/SaveStock.Enviador/` |
+| RF-NOT-10 (máximo de 3 intentos y estado Fallido) | `MaximoIntentos` en `src/SaveStock.Core/Correo/ProcesadorColaCorreos.cs` |
+| RF-NOT-11 (consulta de la cola, solo Administrador) | `src/SaveStock.Core/Correo/ServicioConsultaCorreos.cs` y `src/SaveStock.Web/Endpoints/ColaCorreosEndpoints.cs` |
 | RF-NOT-13, RD-10 (configuración por variables de entorno) | `src/SaveStock.Core/Comun/ConfiguracionSaveStock.cs` y `.env.example` |
 | RD-08 (errores sin detalles internos) | `src/SaveStock.Web/Errores/ManejoErrores.cs` |
 | RD-09 (persistencia en SQLite) | `src/SaveStock.Core/Datos/CoreDbContext.cs` |

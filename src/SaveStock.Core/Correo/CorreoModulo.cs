@@ -3,7 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace SaveStock.Core.Correo;
 
 /// <summary>
-/// Servicios del procesamiento de la cola de correos (#14: RF-NOT-09, RF-NOT-12, RF-NOT-13).
+/// Servicios del procesamiento de la cola de correos (#14: RF-NOT-09, RF-NOT-12, RF-NOT-13)
+/// y de su consulta (#71: RF-NOT-11).
 /// La cola en sí (ICorreoCola) ya se registra en ServiciosCore.
 /// </summary>
 public static class CorreoModulo
@@ -14,6 +15,8 @@ public static class CorreoModulo
     /// </summary>
     public static IServiceCollection AddCorreo(this IServiceCollection services)
     {
+        // Cola de correos (#71): consultar la cola solo lee la tabla, no envía nada.
+        services.AddScoped<ServicioConsultaCorreos>();
         return services;
     }
 
