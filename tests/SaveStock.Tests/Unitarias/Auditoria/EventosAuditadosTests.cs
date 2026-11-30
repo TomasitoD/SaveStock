@@ -276,6 +276,60 @@ public sealed partial class EventosAuditadosTests : IDisposable
         Assert.Empty(await LeerRegistrosAsync());
     }
 
+    // Error detectado en la revisión: un cambio que no cambia nada (mismo rol, reactivar a un activo,
+    // desactivar a un desactivado) dejaba un registro con el valor anterior igual al nuevo.
+
+    [Fact]
+    [Trait("Requisito", "RF-AUD-04")]
+    public async Task CambiarAlMismoRol_NoDejaRegistro()
+    {
+        // Preparar
+        var admin = await _bd.CrearUsuarioAsync("admin@negocio.com", rol: Rol.Administrador);
+        var ana = await _bd.CrearUsuarioAsync("ana@negocio.com");
+
+        // Actuar
+        var resultado = await Administracion().CambiarRolAsync(admin.Id, ana.Id, "Estandar");
+
+        // Verificar: la operación sigue respondiendo bien, pero no hubo cambio que registrar.
+        Assert.True(resultado.Exito);
+        Assert.Empty(await LeerRegistrosAsync());
+    }
+
+    [Fact]
+    [Trait("Requisito", "RF-AUD-04")]
+    public async Task ReactivarAUnUsuarioActivo_NoDejaRegistro()
+    {
+        // Preparar
+        var admin = await _bd.CrearUsuarioAsync("admin@negocio.com", rol: Rol.Administrador);
+        var ana = await _bd.CrearUsuarioAsync("ana@negocio.com");
+
+        // Actuar
+        var resultado = await Administracion().ReactivarAsync(admin.Id, ana.Id);
+
+        // Verificar
+        Assert.True(resultado.Exito);
+        Assert.Empty(await LeerRegistrosAsync());
+    }
+
+    [Fact]
+    [Trait("Requisito", "RF-AUD-04")]
+    public async Task DesactivarDosVeces_DejaUnSoloRegistro()
+    {
+        // Preparar
+        var admin = await _bd.CrearUsuarioAsync("admin@negocio.com", rol: Rol.Administrador);
+        var ana = await _bd.CrearUsuarioAsync("ana@negocio.com");
+        await Administracion().DesactivarAsync(admin.Id, ana.Id);
+
+        // Actuar
+        var resultado = await Administracion().DesactivarAsync(admin.Id, ana.Id);
+
+        // Verificar: solo queda el registro de la primera desactivación (true -> false).
+        Assert.True(resultado.Exito);
+        var registro = Assert.Single(await LeerRegistrosAsync());
+        Assert.Equal("""{"Activo":true}""", registro.ValorAnterior);
+        Assert.Equal("""{"Activo":false}""", registro.ValorNuevo);
+    }
+
     // RF-AUD-05: restablecimiento de contraseña.
 
     [Fact]

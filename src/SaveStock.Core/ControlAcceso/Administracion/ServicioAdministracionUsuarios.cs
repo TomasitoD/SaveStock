@@ -81,10 +81,15 @@ public class ServicioAdministracionUsuarios
         usuario.Rol = rolNuevo.Value;
 
         // Auditoría (#76, RF-AUD-04): se guarda en el mismo SaveChanges que el cambio de rol.
-        _auditoria.Registrar(
-            administrador, AccionAuditoria.CambiarRol, EntidadAuditada.Usuario, usuario.Id,
-            anterior: new { Rol = rolAnterior.ToString() },
-            nuevo: new { Rol = usuario.Rol.ToString() });
+        // Solo si el rol cambió: el historial registra cambios, no operaciones sin efecto.
+        if (rolAnterior != usuario.Rol)
+        {
+            _auditoria.Registrar(
+                administrador, AccionAuditoria.CambiarRol, EntidadAuditada.Usuario, usuario.Id,
+                anterior: new { Rol = rolAnterior.ToString() },
+                nuevo: new { Rol = usuario.Rol.ToString() });
+        }
+
         await _db.SaveChangesAsync();
         return Resultado.Ok(MensajeRolCambiado);
     }
@@ -117,10 +122,15 @@ public class ServicioAdministracionUsuarios
         usuario.Activo = false;
 
         // Auditoría (#76, RF-AUD-04): se guarda en el mismo SaveChanges que la desactivación.
-        _auditoria.Registrar(
-            administrador, AccionAuditoria.DesactivarUsuario, EntidadAuditada.Usuario, usuario.Id,
-            anterior: new { Activo = activoAnterior },
-            nuevo: new { Activo = usuario.Activo });
+        // Solo si el estado cambió: el historial registra cambios, no operaciones sin efecto.
+        if (activoAnterior != usuario.Activo)
+        {
+            _auditoria.Registrar(
+                administrador, AccionAuditoria.DesactivarUsuario, EntidadAuditada.Usuario, usuario.Id,
+                anterior: new { Activo = activoAnterior },
+                nuevo: new { Activo = usuario.Activo });
+        }
+
         await _db.SaveChangesAsync();
 
         // Con Activo=false GestorSesiones ya rechaza sus tokens; además las marcamos revocadas
@@ -151,10 +161,15 @@ public class ServicioAdministracionUsuarios
         usuario.Activo = true;
 
         // Auditoría (#76, RF-AUD-04): se guarda en el mismo SaveChanges que la reactivación.
-        _auditoria.Registrar(
-            administrador, AccionAuditoria.ReactivarUsuario, EntidadAuditada.Usuario, usuario.Id,
-            anterior: new { Activo = activoAnterior },
-            nuevo: new { Activo = usuario.Activo });
+        // Solo si el estado cambió: el historial registra cambios, no operaciones sin efecto.
+        if (activoAnterior != usuario.Activo)
+        {
+            _auditoria.Registrar(
+                administrador, AccionAuditoria.ReactivarUsuario, EntidadAuditada.Usuario, usuario.Id,
+                anterior: new { Activo = activoAnterior },
+                nuevo: new { Activo = usuario.Activo });
+        }
+
         await _db.SaveChangesAsync();
         return Resultado.Ok(MensajeReactivado);
     }
