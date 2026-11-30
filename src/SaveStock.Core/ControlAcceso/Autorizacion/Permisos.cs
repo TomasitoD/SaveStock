@@ -50,6 +50,9 @@ public static class Permisos
         [Operacion.ConsultarSolicitudesPendientes] = NivelAcceso.Administrador,
         [Operacion.AprobarSolicitudPermiso] = NivelAcceso.Administrador,
         [Operacion.RechazarSolicitudPermiso] = NivelAcceso.Administrador,
+
+        // Cola de correos (#71): solo el Administrador la consulta (RF-NOT-11).
+        [Operacion.ConsultarColaCorreos] = NivelAcceso.Administrador,
     };
 
     /// <summary>

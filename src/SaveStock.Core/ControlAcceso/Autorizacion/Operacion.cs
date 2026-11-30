@@ -52,4 +52,7 @@ public enum Operacion
     ConsultarDocumento,
     DescargarDocumento,
     EliminarDocumento,
+
+    // Cola de correos (#71)
+    ConsultarColaCorreos,
 }

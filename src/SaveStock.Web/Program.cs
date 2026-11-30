@@ -56,6 +56,7 @@ app.MapContrasenasEndpoints();
 app.MapGestionPermisosEndpoints();
 app.MapOrdenesDeCompraEndpoints();
 app.MapDocumentosEndpoints();
+app.MapColaCorreosEndpoints(); // Cola de correos (#71)
 
 app.Run();
 
