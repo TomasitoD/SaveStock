@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using SaveStock.Core.Auditoria;
 using SaveStock.Core.Comun;
 using SaveStock.Core.ControlAcceso.Administracion;
 using SaveStock.Core.ControlAcceso.Contrasenas;
@@ -49,6 +50,9 @@ public static class ServiciosCore
 
         // Notificaciones (#70)
         services.AddNotificaciones();
+
+        // Auditoría (#76)
+        services.AddAuditoria();
 
         return services;
     }

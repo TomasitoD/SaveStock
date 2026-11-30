@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SaveStock.Core.Auditoria;
 using SaveStock.Core.ControlAcceso.Entidades;
 using SaveStock.Core.Correo;
 using SaveStock.Core.Documentos;
@@ -35,6 +36,9 @@ public class CoreDbContext : DbContext
 
     // Notificaciones (#70)
     public DbSet<Notificacion> Notificaciones => Set<Notificacion>();
+
+    // Auditoría (#76)
+    public DbSet<RegistroAuditoria> RegistrosAuditoria => Set<RegistroAuditoria>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -119,6 +123,22 @@ public class CoreDbContext : DbContext
             notificacion.Property(n => n.Mensaje).HasMaxLength(Notificacion.LargoMaximoMensaje).IsRequired();
             notificacion.HasOne(n => n.Usuario).WithMany().HasForeignKey(n => n.UsuarioId);
             notificacion.HasIndex(n => n.UsuarioId);
+        });
+
+        // Auditoría (#76): todos los campos son obligatorios (RF-AUD-01).
+        modelBuilder.Entity<RegistroAuditoria>(registro =>
+        {
+            registro.Property(r => r.UsuarioId).IsRequired();
+            registro.Property(r => r.UsuarioCorreo).HasMaxLength(254).IsRequired();
+            registro.Property(r => r.Accion).HasMaxLength(RegistroAuditoria.LargoMaximoAccion).IsRequired();
+            registro.Property(r => r.Entidad).HasMaxLength(RegistroAuditoria.LargoMaximoEntidad).IsRequired();
+            registro.Property(r => r.EntidadId).IsRequired();
+            registro.Property(r => r.Fecha).IsRequired();
+            registro.Property(r => r.ValorAnterior).IsRequired();
+            registro.Property(r => r.ValorNuevo).IsRequired();
+            registro.HasIndex(r => r.UsuarioId);
+            registro.HasIndex(r => r.Entidad);
+            registro.HasIndex(r => r.Fecha);
         });
     }
 }
