@@ -11,6 +11,7 @@ using SaveStock.Core.Datos;
 using SaveStock.Core.Documentos;
 using SaveStock.Core.GestionPermisos;
 using SaveStock.Core.Reportes;
+using SaveStock.Core.Notificaciones;
 
 namespace SaveStock.Core;
 
@@ -45,6 +46,9 @@ public static class ServiciosCore
 
         // Reportes (#72)
         services.AddReportes();
+
+        // Notificaciones (#70)
+        services.AddNotificaciones();
 
         return services;
     }

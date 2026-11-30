@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using SaveStock.Core.Comun;
 using SaveStock.Core.ControlAcceso.Entidades;
 using SaveStock.Core.GestionPermisos;
+using SaveStock.Core.Notificaciones;
 using SaveStock.Inventario.Datos;
 using SaveStock.Inventario.TasaDeCambio;
 
@@ -31,17 +32,27 @@ public class ServicioOrdenesCompra
     public const string MensajeMontoNegativo = "El monto no puede ser negativo.";
     public const string MensajeNecesitaPermiso = "Necesitas el permiso RecibirOrdenesDeCompra aprobado para recibir órdenes.";
 
+    // Notificaciones (#70)
+    public const string TituloOrdenRecibida = "Orden de compra recibida";
+
     private readonly InventarioDbContext _db;
     private readonly ServicioGestionPermisos _gestionPermisos;
     private readonly IReloj _reloj;
     private readonly ITasaDeCambio _tasaDeCambio;
+    private readonly ServicioNotificaciones _notificaciones;
 
-    public ServicioOrdenesCompra(InventarioDbContext db, ServicioGestionPermisos gestionPermisos, IReloj reloj, ITasaDeCambio tasaDeCambio)
+    public ServicioOrdenesCompra(
+        InventarioDbContext db,
+        ServicioGestionPermisos gestionPermisos,
+        IReloj reloj,
+        ITasaDeCambio tasaDeCambio,
+        ServicioNotificaciones notificaciones)
     {
         _db = db;
         _gestionPermisos = gestionPermisos;
         _reloj = reloj;
         _tasaDeCambio = tasaDeCambio;
+        _notificaciones = notificaciones;
     }
 
     /// <summary>
@@ -135,7 +146,8 @@ public class ServicioOrdenesCompra
 
     /// <summary>
     /// Registra que llegó la mercancía. Un Estándar solo puede hacerlo si Gestión de permisos le
-    /// concedió RecibirOrdenesDeCompra, aunque la orden no sea suya.
+    /// concedió RecibirOrdenesDeCompra, aunque la orden no sea suya. Si se recibe, se avisa a quien
+    /// creó la orden (RF-NOT-03).
     /// </summary>
     public async Task<Resultado<OrdenDeCompraRespuesta>> RecibirAsync(Usuario usuario, int idOrden)
     {
@@ -150,7 +162,22 @@ public class ServicioOrdenesCompra
             }
         }
 
-        return await CambiarEstadoAsync(usuario, orden, EstadoOrdenCompra.Recibida);
+        var recibida = await CambiarEstadoAsync(usuario, orden, EstadoOrdenCompra.Recibida);
+        if (!recibida.Exito)
+        {
+            return recibida;
+        }
+
+        // RF-NOT-03: el cambio de estado ya quedó guardado en la base del inventario; ahora se avisa
+        // a quien creó la orden. La notificación vive en la base del Core, que el inventario usa a
+        // través del servicio (el Core no conoce al inventario, RD-03).
+        var respuesta = recibida.Valor!;
+        await _notificaciones.NotificarAsync(
+            respuesta.CreadaPorUsuarioId,
+            TituloOrdenRecibida,
+            $"La orden de compra número {respuesta.Id} del proveedor {respuesta.Proveedor} fue recibida.");
+
+        return recibida;
     }
 
     private async Task<Resultado<OrdenDeCompraRespuesta>> CambiarEstadoAsync(Usuario usuario, OrdenDeCompra? orden, EstadoOrdenCompra hacia)

@@ -37,9 +37,14 @@ public sealed class InventarioConGestionPermisosTests : IDisposable
     private InventarioDbContext CrearInventario() => new(
         new DbContextOptionsBuilder<InventarioDbContext>().UseSqlite(_conexionInventario).Options);
 
-    private ServicioGestionPermisos GestionPermisos() => new(_bd.CrearContexto(), _reloj);
+    private ServicioGestionPermisos GestionPermisos()
+    {
+        var contexto = _bd.CrearContexto();
+        return new(contexto, _reloj, NotificacionesDePrueba.Crear(contexto, _reloj));
+    }
 
-    private ServicioOrdenesCompra Ordenes() => new(CrearInventario(), GestionPermisos(), _reloj, _tasa);
+    private ServicioOrdenesCompra Ordenes() =>
+        new(CrearInventario(), GestionPermisos(), _reloj, _tasa, NotificacionesDePrueba.Crear(_bd.CrearContexto(), _reloj));
 
     private async Task<int> CrearOrdenEnviadaAsync(Usuario usuario)
     {

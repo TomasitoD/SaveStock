@@ -145,6 +145,140 @@ etc.):
 | `EXCHANGE_API_KEY` vacía o sin definir | `{"mensaje":"La consulta de la tasa de cambio no está configurada: falta la variable EXCHANGE_API_KEY."} -> 503` |
 | La API no responde (sin red, caída o lenta: espera 10 segundos) | `{"mensaje":"El servicio de tasa de cambio no responde. Intenta más tarde."} -> 503` |
 
+## Notificaciones
+
+Cuarta pieza del Core (RF-NOT-01 a RF-NOT-07). Cuando pasa algo que le importa a un usuario, el sistema
+le deja un aviso en su **bandeja interna** y, además, le **encola un correo** con el mismo título (el
+asunto) y el mismo mensaje (RF-NOT-06). La operación nunca habla con el servidor SMTP: el correo sale
+cuando se ejecuta el enviador (`docker compose run --rm enviador`, o `dotnet run --project src/SaveStock.Enviador`).
+Solo se notifica si la operación tuvo éxito.
+
+| Evento | Quién recibe el aviso | Título |
+|---|---|---|
+| Un usuario crea una solicitud de permiso (RF-NOT-01) | Cada Administrador **activo** (uno desactivado no recibe nada) | `Nueva solicitud de permiso` |
+| Un Administrador aprueba la solicitud (RF-NOT-02) | El solicitante | `Solicitud de permiso aprobada` |
+| Un Administrador rechaza la solicitud (RF-NOT-02) | El solicitante; el mensaje trae el permiso y el motivo | `Solicitud de permiso rechazada` |
+| Se recibe una orden de compra (RF-NOT-03) | Quien creó la orden; el mensaje trae el número y el proveedor | `Orden de compra recibida` |
+
+Crear, enviar o cancelar una orden no notifica a nadie.
+
+| Operación | Ruta | Acceso |
+|---|---|---|
+| Consultar mis notificaciones, de la más nueva a la más vieja (RF-NOT-04) | `GET /api/notificaciones` (opcional `?soloNoLeidas=true`) | Sesión válida |
+| Marcar una como leída (RF-NOT-05) | `POST /api/notificaciones/{id}/leer` | Sesión válida, solo las propias |
+| Ver mi preferencia de correo (RF-NOT-07) | `GET /api/notificaciones/preferencias` | Sesión válida |
+| Cambiar mi preferencia de correo (RF-NOT-07) | `PUT /api/notificaciones/preferencias` con `{"recibirPorCorreo": false}` | Sesión válida |
+
+Cada notificación se devuelve con `id`, `titulo`, `mensaje`, `leida` y `fechaCreacion` (UTC). Marcar la
+de otro usuario responde `404` igual que un id que no existe, así nadie sabe qué ids son de otros
+(RD-06). La preferencia arranca en `true` y solo afecta a las notificaciones: los correos de activación
+y de recuperación de contraseña se encolan siempre.
+
+- **Dónde está:** `src/SaveStock.Core/Notificaciones/ServicioNotificaciones.cs` (bandeja, preferencia y
+  los dos canales). Los eventos se disparan en `ServicioGestionPermisos` (crear, aprobar y rechazar) y en
+  `ServicioOrdenesCompra.RecibirAsync`; los endpoints están en `src/SaveStock.Web/Endpoints/NotificacionesEndpoints.cs`.
+
+> **Si ya habías ejecutado una versión anterior**, borra los datos antes de arrancar
+> (`docker compose down -v`, o `rm -rf datos` sin Docker): `EnsureCreated` no agrega la tabla
+> `Notificaciones` ni la columna `RecibirNotificacionesPorCorreo` a una base que ya existe.
+
+**Probarlo.** Con el contenedor levantado y los valores de `.env.example`. Las consultas `sqlite3` usan la
+función de [Contenedor](#contenedor) (`sqlite3() { docker compose exec -T web sqlite3 "$@"; }`).
+
+1. Sesión del administrador inicial y de un usuario Estándar, Luis (su enlace de activación se lee de la
+   cola porque usa `example.com`):
+
+   ```bash
+   API=http://localhost:5080
+   ADMIN=$(curl -s -X POST "$API/api/sesion/iniciar" -H 'Content-Type: application/json' \
+     -d '{"correo":"admin@example.com","contrasena":"Admin12345"}' | jq -r .token)
+   curl -s -o /dev/null -X POST "$API/api/cuentas/registro" -H 'Content-Type: application/json' \
+     -d '{"nombre":"Luis","correo":"luis@example.com","contrasena":"clave1234"}'
+   ENLACE=$(sqlite3 datos/savestock.db "select Cuerpo from CorreosEnCola where Destinatario='luis@example.com' order by Id desc limit 1;" | grep -o 'http[^ ]*activar?token=[A-Za-z0-9_-]*')
+   curl -s -o /dev/null "$ENLACE"
+   LUIS=$(curl -s -X POST "$API/api/sesion/iniciar" -H 'Content-Type: application/json' \
+     -d '{"correo":"luis@example.com","contrasena":"clave1234"}' | jq -r .token)
+   ```
+
+2. **Crear una solicitud** avisa al Administrador (RF-NOT-01):
+
+   ```bash
+   SOLICITUD=$(curl -s -X POST "$API/api/permisos/solicitudes" -H "Authorization: Bearer $LUIS" \
+     -H 'Content-Type: application/json' -d '{"permiso":"VerListadoUsuarios"}' | jq .id)
+   curl -s -w ' -> %{http_code}\n' "$API/api/notificaciones" -H "Authorization: Bearer $ADMIN"
+   ```
+
+   `[{"id":1,"titulo":"Nueva solicitud de permiso","mensaje":"luis@example.com solicitó el permiso VerListadoUsuarios.","leida":false,...}] -> 200`
+
+3. **Aprobarla** avisa a Luis (RF-NOT-02):
+
+   ```bash
+   curl -s -o /dev/null -X POST "$API/api/permisos/solicitudes/$SOLICITUD/aprobar" -H "Authorization: Bearer $ADMIN"
+   curl -s -w ' -> %{http_code}\n' "$API/api/notificaciones" -H "Authorization: Bearer $LUIS"
+   ```
+
+   `[{"id":2,"titulo":"Solicitud de permiso aprobada","mensaje":"Tu solicitud del permiso VerListadoUsuarios fue aprobada y el permiso ya está aplicado.",...}] -> 200`
+
+4. **Rechazar** otra solicitud avisa a Luis con el motivo (RF-NOT-02):
+
+   ```bash
+   SOLICITUD2=$(curl -s -X POST "$API/api/permisos/solicitudes" -H "Authorization: Bearer $LUIS" \
+     -H 'Content-Type: application/json' -d '{"permiso":"RecibirOrdenesDeCompra"}' | jq .id)
+   curl -s -o /dev/null -X POST "$API/api/permisos/solicitudes/$SOLICITUD2/rechazar" -H "Authorization: Bearer $ADMIN" \
+     -H 'Content-Type: application/json' -d '{"motivo":"Todavía no recibes mercancía"}'
+   curl -s -w ' -> %{http_code}\n' "$API/api/notificaciones?soloNoLeidas=true" -H "Authorization: Bearer $LUIS"
+   ```
+
+   La primera de la lista: `"titulo":"Solicitud de permiso rechazada","mensaje":"Tu solicitud del permiso RecibirOrdenesDeCompra fue rechazada. Motivo: Todavía no recibes mercancía"`.
+
+5. **Recibir una orden** avisa a quien la creó (RF-NOT-03):
+
+   ```bash
+   ORDEN=$(curl -s -X POST "$API/api/ordenes" -H "Authorization: Bearer $LUIS" -H 'Content-Type: application/json' \
+     -d '{"proveedor":"Distribuidora Caribe","montoDop":15000}' | jq .id)
+   curl -s -o /dev/null -X POST "$API/api/ordenes/$ORDEN/enviar" -H "Authorization: Bearer $LUIS"
+   curl -s -o /dev/null -X POST "$API/api/ordenes/$ORDEN/recibir" -H "Authorization: Bearer $ADMIN"
+   curl -s "$API/api/notificaciones" -H "Authorization: Bearer $LUIS" | jq '.[0]'
+   ```
+
+   `"titulo": "Orden de compra recibida"`, `"mensaje": "La orden de compra número 1 del proveedor Distribuidora Caribe fue recibida."`.
+
+6. **Marcar como leída** solo la propia (RF-NOT-05, RD-06):
+
+   ```bash
+   NOTIFICACION=$(curl -s "$API/api/notificaciones" -H "Authorization: Bearer $LUIS" | jq '.[0].id')
+   curl -s -w ' -> %{http_code}\n' -X POST "$API/api/notificaciones/$NOTIFICACION/leer" -H "Authorization: Bearer $LUIS"
+   curl -s -w ' -> %{http_code}\n' -X POST "$API/api/notificaciones/$NOTIFICACION/leer" -H "Authorization: Bearer $ADMIN"
+   curl -s -w ' -> %{http_code}\n' "$API/api/notificaciones"
+   ```
+
+   La de Luis responde `200` con `"leida":true` (marcarla otra vez también responde `200` y no cambia
+   nada); la misma con la sesión del Administrador responde `{"mensaje":"No existe una notificación con ese id."} -> 404`;
+   sin token, `401`.
+
+7. **Desactivar el correo** (RF-NOT-07): desde ahí, los avisos del Administrador solo quedan en su bandeja.
+
+   ```bash
+   curl -s -w ' -> %{http_code}\n' "$API/api/notificaciones/preferencias" -H "Authorization: Bearer $ADMIN"
+   curl -s -w ' -> %{http_code}\n' -X PUT "$API/api/notificaciones/preferencias" -H "Authorization: Bearer $ADMIN" \
+     -H 'Content-Type: application/json' -d '{"recibirPorCorreo":false}'
+   ```
+
+   `{"recibirPorCorreo":true} -> 200` y `{"recibirPorCorreo":false} -> 200`. Sin el valor (`{}`) responde
+   `400`. Para volver a activarlo, el mismo `PUT` con `true`.
+
+8. **Los correos** quedan en la cola como `Pendiente`, uno por aviso (RF-NOT-06):
+
+   ```bash
+   sqlite3 datos/savestock.db "select Id, Destinatario, Asunto, Estado from CorreosEnCola;"
+   docker compose run --rm enviador
+   ```
+
+   La consulta muestra un correo por cada aviso de los pasos 2 a 5 (además del de activación de Luis);
+   si Luis crea otra solicitud después del paso 7, el Administrador recibe la notificación pero no se
+   encola ningún correo para él. El enviador es el que intenta mandarlos por SMTP; con el servidor de
+   ejemplo de `.env.example` no llegan a ningún lado, pero las operaciones respondieron igual.
+
 ## Reportes
 
 Dos reportes que exigen sesión (RF-REP-01 a RF-REP-05). La base agrupa los datos (consulta con
@@ -1412,6 +1546,8 @@ descarga, y `duena@example.com` inicia sesión.
 | API externa (tasa de cambio, RD-10) | `src/SaveStock.Inventario/TasaDeCambio/ClienteExchangeRateApi.cs` |
 | RF-DOC-05, RD-09 (contenedor y volúmenes) | `Dockerfile`, `docker-compose.yml`, `.dockerignore` |
 | Endpoints (solo traducen HTTP, RD-02) | `src/SaveStock.Web/Endpoints/` |
+| RF-NOT-01 a RF-NOT-07 (bandeja interna, correo y preferencia) | `src/SaveStock.Core/Notificaciones/ServicioNotificaciones.cs` |
+| Endpoints de notificaciones | `src/SaveStock.Web/Endpoints/NotificacionesEndpoints.cs` |
 
 ## Estructura del proyecto
 

@@ -46,6 +46,13 @@ public static class Permisos
         [Operacion.ConsultarReporteSolicitudesPermiso] = NivelAcceso.Autenticado,
         [Operacion.ConsultarReporteComprasPorProveedor] = NivelAcceso.Autenticado,
 
+        // Notificaciones (#70): exigen sesión; que cada uno vea y marque solo las suyas lo verifica
+        // ServicioNotificaciones (RF-NOT-04, RF-NOT-05).
+        [Operacion.ConsultarNotificaciones] = NivelAcceso.Autenticado,
+        [Operacion.MarcarNotificacionLeida] = NivelAcceso.Autenticado,
+        [Operacion.ConsultarPreferenciaNotificaciones] = NivelAcceso.Autenticado,
+        [Operacion.CambiarPreferenciaNotificaciones] = NivelAcceso.Autenticado,
+
         [Operacion.ListarUsuarios] = NivelAcceso.Administrador,
         [Operacion.CambiarRol] = NivelAcceso.Administrador,
         [Operacion.DesactivarUsuario] = NivelAcceso.Administrador,

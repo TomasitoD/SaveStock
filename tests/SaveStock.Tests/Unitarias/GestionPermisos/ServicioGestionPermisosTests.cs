@@ -37,7 +37,7 @@ public sealed class ServicioGestionPermisosTests : IDisposable
     {
         var contexto = _bd.CrearContexto();
         _contextos.Add(contexto);
-        return new ServicioGestionPermisos(contexto, _reloj);
+        return new ServicioGestionPermisos(contexto, _reloj, NotificacionesDePrueba.Crear(contexto, _reloj));
     }
 
     /// <summary>Lee la solicitud tal como quedó guardada, desde un contexto nuevo.</summary>
@@ -494,7 +494,7 @@ public sealed class ServicioGestionPermisosTests : IDisposable
                 await primero.SaveChangesAsync();
 
                 // Actuar
-                var creada = await new ServicioGestionPermisos(primero, _reloj).CrearSolicitudAsync(estandar, Permiso);
+                var creada = await new ServicioGestionPermisos(primero, _reloj, NotificacionesDePrueba.Crear(primero, _reloj)).CrearSolicitudAsync(estandar, Permiso);
                 id = creada.Valor!.Id;
             }
 

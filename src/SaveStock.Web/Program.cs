@@ -61,6 +61,9 @@ app.MapColaCorreosEndpoints(); // Cola de correos (#71)
 // Reportes (#72)
 app.MapReportesEndpoints();
 
+// Notificaciones (#70)
+app.MapNotificacionesEndpoints();
+
 app.Run();
 
 /// <summary>Visible para las pruebas de integración (WebApplicationFactory&lt;Program&gt;).</summary>

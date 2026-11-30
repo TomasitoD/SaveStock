@@ -27,4 +27,10 @@ public class Usuario
     public DateTime? BloqueadoHasta { get; set; }
 
     public DateTime FechaCreacion { get; set; }
+
+    /// <summary>
+    /// Notificaciones (#70): true = las notificaciones también le llegan por correo (RF-NOT-07).
+    /// Arranca en true para todo usuario. No afecta a los correos de activación ni de recuperación.
+    /// </summary>
+    public bool RecibirNotificacionesPorCorreo { get; set; } = true;
 }
