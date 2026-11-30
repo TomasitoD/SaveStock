@@ -1,3 +1,4 @@
+using SaveStock.Core.Auditoria;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using SaveStock.Core.ControlAcceso.Administracion;
@@ -54,7 +55,7 @@ public sealed class NotificacionesDeOrdenesCompraTests : IDisposable
         _contextos.Add(core);
         _contextos.Add(inventario);
         var notificaciones = NotificacionesDePrueba.Crear(core, _reloj);
-        var gestionPermisos = new ServicioGestionPermisos(core, _reloj, notificaciones);
+        var gestionPermisos = new ServicioGestionPermisos(core, _reloj, notificaciones, new ServicioAuditoria(core, _reloj));
         return new ServicioOrdenesCompra(inventario, gestionPermisos, _reloj, _tasa, notificaciones);
     }
 
@@ -63,7 +64,7 @@ public sealed class NotificacionesDeOrdenesCompraTests : IDisposable
     {
         var core = _bd.CrearContexto();
         _contextos.Add(core);
-        return new ServicioAdministracionUsuarios(core, new GestorSesiones(core, _reloj));
+        return new ServicioAdministracionUsuarios(core, new GestorSesiones(core, _reloj), new ServicioAuditoria(core, _reloj));
     }
 
     private async Task<List<CorreoEnCola>> CorreosParaAsync(string destinatario)

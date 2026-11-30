@@ -42,7 +42,7 @@ public sealed partial class EventosAuditadosTests : IDisposable
     private ServicioGestionPermisos GestionPermisos()
     {
         var db = _bd.CrearContexto();
-        return new ServicioGestionPermisos(db, _reloj, new ServicioAuditoria(db, _reloj));
+        return new ServicioGestionPermisos(db, _reloj, NotificacionesDePrueba.Crear(db, _reloj), new ServicioAuditoria(db, _reloj));
     }
 
     private ServicioDocumentos Documentos()
