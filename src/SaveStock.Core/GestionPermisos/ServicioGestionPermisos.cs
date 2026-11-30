@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using SaveStock.Core.Comun;
 using SaveStock.Core.ControlAcceso.Entidades;
 using SaveStock.Core.Datos;
+using SaveStock.Core.Notificaciones;
 
 namespace SaveStock.Core.GestionPermisos;
 
@@ -19,17 +20,24 @@ public class ServicioGestionPermisos
     public const string MensajeYaHayPendiente = "Ya tienes una solicitud pendiente para ese permiso.";
     public const string MensajeSoloAdministrador = "Solo un Administrador puede resolver solicitudes de permiso.";
 
+    // Notificaciones (#70): títulos de los avisos que genera la gestión de permisos.
+    public const string TituloNuevaSolicitud = "Nueva solicitud de permiso";
+    public const string TituloSolicitudAprobada = "Solicitud de permiso aprobada";
+    public const string TituloSolicitudRechazada = "Solicitud de permiso rechazada";
+
     /// <summary>"El permiso solicitado no existe. Permisos válidos: VerListadoUsuarios."</summary>
     public static readonly string MensajePermisoNoExiste =
         $"El permiso solicitado no existe. Permisos válidos: {string.Join(", ", Enum.GetNames<PermisoSolicitable>())}.";
 
     private readonly CoreDbContext _db;
     private readonly IReloj _reloj;
+    private readonly ServicioNotificaciones _notificaciones;
 
-    public ServicioGestionPermisos(CoreDbContext db, IReloj reloj)
+    public ServicioGestionPermisos(CoreDbContext db, IReloj reloj, ServicioNotificaciones notificaciones)
     {
         _db = db;
         _reloj = reloj;
+        _notificaciones = notificaciones;
     }
 
     /// <summary>
@@ -66,6 +74,11 @@ public class ServicioGestionPermisos
         };
         _db.SolicitudesPermiso.Add(solicitud);
         await _db.SaveChangesAsync();
+
+        // RF-NOT-01: la solicitud ya quedó guardada; ahora se avisa a cada Administrador activo.
+        await _notificaciones.NotificarAdministradoresAsync(
+            TituloNuevaSolicitud,
+            $"{solicitante.Correo} solicitó el permiso {solicitud.Permiso}.");
 
         return Resultado<SolicitudPermisoRespuesta>.Ok(await LeerRespuestaAsync(solicitud.Id), "La solicitud se creó y está Pendiente.");
     }
@@ -139,6 +152,12 @@ public class ServicioGestionPermisos
         });
         await _db.SaveChangesAsync();
 
+        // RF-NOT-02: la aprobación ya quedó guardada; se avisa al solicitante.
+        await _notificaciones.NotificarAsync(
+            solicitud.SolicitanteId,
+            TituloSolicitudAprobada,
+            $"Tu solicitud del permiso {solicitud.Permiso} fue aprobada y el permiso ya está aplicado.");
+
         return Resultado<SolicitudPermisoRespuesta>.Ok(await LeerRespuestaAsync(solicitud.Id), "La solicitud se aprobó y el permiso quedó aplicado.");
     }
 
@@ -174,6 +193,13 @@ public class ServicioGestionPermisos
         }
 
         await _db.SaveChangesAsync();
+
+        // RF-NOT-02: el rechazo ya quedó guardado; se avisa al solicitante con el motivo.
+        await _notificaciones.NotificarAsync(
+            solicitud.SolicitanteId,
+            TituloSolicitudRechazada,
+            $"Tu solicitud del permiso {solicitud.Permiso} fue rechazada. Motivo: {solicitud.MotivoRechazo}");
+
         return Resultado<SolicitudPermisoRespuesta>.Ok(await LeerRespuestaAsync(solicitud.Id), "La solicitud se rechazó.");
     }
 

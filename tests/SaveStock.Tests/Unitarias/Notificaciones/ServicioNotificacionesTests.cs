@@ -33,7 +33,7 @@ public sealed class ServicioNotificacionesTests : IDisposable
     {
         var contexto = _bd.CrearContexto();
         _contextos.Add(contexto);
-        return new ServicioNotificaciones(contexto, new CorreoCola(contexto, _reloj), _reloj);
+        return NotificacionesDePrueba.Crear(contexto, _reloj);
     }
 
     private async Task<List<Notificacion>> NotificacionesDeAsync(Usuario usuario)
