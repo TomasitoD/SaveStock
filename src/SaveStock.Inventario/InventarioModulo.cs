@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SaveStock.Core.Comun;
 using SaveStock.Inventario.Datos;
 using SaveStock.Inventario.OrdenesDeCompra;
+using SaveStock.Inventario.Reportes;
 using SaveStock.Inventario.TasaDeCambio;
 
 namespace SaveStock.Inventario;
@@ -30,6 +31,9 @@ public static class InventarioModulo
         // y en esta API la clave va dentro de la URL (RD-10).
         services.AddHttpClient<ITasaDeCambio, ClienteExchangeRateApi>(cliente => cliente.Timeout = TimeSpan.FromSeconds(10))
             .RemoveAllLoggers();
+
+        // Reportes (#72)
+        services.AddScoped<ServicioReportesInventario>();
 
         // La máquina de estados (OrdenesDeCompra/MaquinaEstadosOrdenCompra) es una clase estática,
         // como Permisos en el Core: no hace falta registrarla.
