@@ -55,4 +55,8 @@ public enum Operacion
 
     // Cola de correos (#71)
     ConsultarColaCorreos,
+
+    // Reportes (#72)
+    ConsultarReporteSolicitudesPermiso,
+    ConsultarReporteComprasPorProveedor,
 }
