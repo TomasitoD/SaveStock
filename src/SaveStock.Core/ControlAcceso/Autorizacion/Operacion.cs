@@ -65,4 +65,7 @@ public enum Operacion
     MarcarNotificacionLeida,
     ConsultarPreferenciaNotificaciones,
     CambiarPreferenciaNotificaciones,
+
+    // Auditoría (#76)
+    ConsultarHistorialAuditoria,
 }
