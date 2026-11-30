@@ -113,6 +113,27 @@ public sealed class NotificacionesDeGestionPermisosTests : IDisposable
         Assert.Empty(await NotificacionesDeAsync(_marta));
     }
 
+    // Hallazgo H4
+    [Fact]
+    [Trait("Requisito", "RF-NOT-01")]
+    public async Task CrearSolicitud_DeUnAdministrador_NoLoNotificaASiMismo()
+    {
+        // Preparar
+        await CrearUsuariosDePartidaAsync();
+
+        // Actuar: Admin pide un permiso que todavía no tiene.
+        var creada = await GestionPermisos().CrearSolicitudAsync(_admin, "RecibirOrdenesDeCompra");
+
+        // Verificar: Ana, el otro Administrador activo, recibe el aviso; Admin no recibe nada.
+        Assert.True(creada.Exito);
+        var notificacion = Assert.Single(await NotificacionesDeAsync(_ana));
+        Assert.Equal("Nueva solicitud de permiso", notificacion.Titulo);
+        Assert.Contains("admin@example.com", notificacion.Mensaje);
+        Assert.Single(await CorreosParaAsync("ana@example.com"));
+        Assert.Empty(await NotificacionesDeAsync(_admin));
+        Assert.Empty(await CorreosParaAsync("admin@example.com"));
+    }
+
     [Fact]
     [Trait("Requisito", "RF-NOT-01")]
     public async Task CrearSolicitud_Rechazada_NoNotificaANadie()

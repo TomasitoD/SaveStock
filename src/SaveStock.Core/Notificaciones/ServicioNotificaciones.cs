@@ -55,10 +55,14 @@ public class ServicioNotificaciones
     /// Notifica a cada Administrador activo (RF-NOT-01). Uno desactivado no recibe nada: la consulta
     /// los trae a todos y <see cref="NotificarAUsuarioAsync"/> descarta a los desactivados.
     /// </summary>
-    public async Task NotificarAdministradoresAsync(string titulo, string mensaje)
+    /// <param name="excepto">
+    /// El id de un usuario que no debe recibir el aviso, o null para avisar a todos. Se usa para no
+    /// avisarle a un Administrador de la solicitud que él mismo creó (hallazgo H4).
+    /// </param>
+    public async Task NotificarAdministradoresAsync(string titulo, string mensaje, int? excepto = null)
     {
         var administradores = await _db.Usuarios
-            .Where(u => u.Rol == Rol.Administrador)
+            .Where(u => u.Rol == Rol.Administrador && u.Id != excepto)
             .OrderBy(u => u.Id)
             .ToListAsync();
 
