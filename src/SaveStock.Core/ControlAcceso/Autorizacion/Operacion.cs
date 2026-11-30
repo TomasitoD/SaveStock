@@ -59,4 +59,10 @@ public enum Operacion
     // Reportes (#72)
     ConsultarReporteSolicitudesPermiso,
     ConsultarReporteComprasPorProveedor,
+
+    // Notificaciones (#70)
+    ConsultarNotificaciones,
+    MarcarNotificacionLeida,
+    ConsultarPreferenciaNotificaciones,
+    CambiarPreferenciaNotificaciones,
 }
