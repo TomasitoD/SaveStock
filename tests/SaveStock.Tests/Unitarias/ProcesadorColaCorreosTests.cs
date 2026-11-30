@@ -361,6 +361,33 @@ public sealed class ProcesadorColaCorreosTests : IDisposable
         Assert.Null(sinIntentar.UltimoError);
     }
 
+    // RF-NOT-12: ejecutar el procesador dos veces no duplica (CC-05).
+
+    [Fact]
+    [Trait("Requisito", "RF-NOT-12")]
+    public async Task Dos_ejecuciones_seguidas_envian_dos_correos_y_luego_ninguno()
+    {
+        // Preparar
+        var idAna = await EncolarAsync("ana@negocio.com");
+        var idLuis = await EncolarAsync("luis@negocio.com");
+        var enviador = new EnviadorFalso();
+
+        // Actuar
+        var primera = await CrearProcesador(enviador).ProcesarAsync();
+        var segunda = await CrearProcesador(enviador).ProcesarAsync();
+
+        // Verificar
+        Assert.Equal(2, primera.Enviados);
+        Assert.Equal(0, segunda.Enviados);
+        Assert.Equal(["ana@negocio.com", "luis@negocio.com"], enviador.Enviados.Select(e => e.Destinatario).Order());
+        foreach (var id in new[] { idAna, idLuis })
+        {
+            var correo = await LeerAsync(id);
+            Assert.Equal(EstadoCorreo.Enviado, correo.Estado);
+            Assert.NotNull(correo.FechaEnvio);
+        }
+    }
+
     /// <summary>Enviador de prueba: no manda nada, cuenta las llamadas y puede simular fallas.</summary>
     private sealed class EnviadorFalso : IEnviadorCorreo
     {
