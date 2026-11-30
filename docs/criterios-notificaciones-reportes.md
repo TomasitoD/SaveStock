@@ -97,6 +97,20 @@ la más vieja.
 - La preferencia arranca en `true` para todo usuario y solo afecta a las notificaciones: los correos de
   activación y recuperación de contraseña se encolan siempre.
 
+**CN-09 — Un usuario desactivado no recibe nada en ningún evento (RF-NOT-02, RF-NOT-03, RF-NOT-06)**
+*Agregado tras la auditoría de la Asignación 3 (hallazgo H3).*
+- **Dado** `luis` creó una solicitud y una orden (enviada), y después un Administrador lo desactivó.
+- **Cuando** el Administrador rechaza la solicitud y recibe la orden.
+- **Entonces** las dos operaciones responden 200, `luis` no tiene ninguna notificación nueva y no se
+  encola ningún correo para `luis@example.com`.
+
+**CN-10 — Quien crea la solicitud no se notifica a sí mismo (RF-NOT-01)**
+*Agregado tras la auditoría de la Asignación 3 (hallazgo H4).*
+- **Dado** `admin` y `ana` (Administradores activos).
+- **Cuando** `admin` crea una solicitud de `RecibirOrdenesDeCompra`.
+- **Entonces** `ana` tiene la notificación y su correo; `admin` no tiene ninguna notificación ni correo
+  por esa solicitud.
+
 ## Cola de correos
 
 **CC-01 — La operación no depende del servidor de correo (RF-NOT-08, RF-NOT-09)**
@@ -197,3 +211,16 @@ Reglas comunes a los dos reportes:
 - **Cuando** se consulta con `desde=2026-12-01&hasta=2026-11-01`, o con `desde=30-11-2026`.
 - **Entonces** responde **400** con un mensaje en español que dice qué fecha está mal, sin traza.
 - **Y cuando** se consulta sin token, responde **401**.
+
+**CR-07 — Fechas extremas sin error (RF-REP-05, RD-07)**
+*Agregado tras la auditoría de la Asignación 3 (hallazgo H1).*
+- **Cuando** se consulta cada reporte con `desde=0001-01-01&hasta=9999-12-31`.
+- **Entonces** responde **200** con todos los datos (el último día representable incluido completo
+  equivale a no tener límite). Ninguna fecha de la petición produce un 500.
+
+**CR-08 — El mismo proveedor con otras mayúsculas es un solo grupo (RF-REP-02, RF-REP-03)**
+*Agregado tras la auditoría de la Asignación 3 (hallazgo H2).*
+- **Dado** una orden a `Agro Cibao` (5 000 DOP) y luego otra a `agro cibao` (7 000 DOP).
+- **Cuando** `admin` consulta `GET /api/reportes/compras-por-proveedor`.
+- **Entonces** aparece **una** fila `Agro Cibao` (el nombre de la primera orden) con 2 órdenes, 12 000
+  total y 6 000 promedio.
