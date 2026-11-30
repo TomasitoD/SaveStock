@@ -160,6 +160,23 @@ public sealed class ServicioReportesInventarioTests : IDisposable
         Assert.Equal(0.15m, caribe.PromedioDop);
     }
 
+    // Hallazgo H2: el mismo proveedor escrito con otras mayúsculas salía en dos filas.
+    [Fact]
+    [Trait("Requisito", "RF-REP-02")]
+    public async Task ComprasPorProveedor_MismoProveedorConOtrasMayusculas_SaleEnUnaSolaFilaConElNombreDeLaPrimeraOrden()
+    {
+        // Preparar: la primera orden escribe "Agro Cibao"; la segunda, "agro cibao".
+        await CrearOrdenAsync(Marta, Cibao, 5_000m, QuinceDeNoviembre);
+        await CrearOrdenAsync(Luis, "agro cibao", 7_000m, QuinceDeNoviembre);
+
+        // Actuar
+        var reporte = await NuevoServicio().ComprasPorProveedorAsync(Admin, RangoFechas.Todo);
+
+        // Verificar
+        var fila = Assert.Single(reporte);
+        Assert.Equal(new ComprasPorProveedor(Cibao, 2, 12_000m, 6_000m), fila);
+    }
+
     [Fact]
     [Trait("Requisito", "RF-REP-03")]
     public async Task ComprasPorProveedor_LaBaseAgrupaConGroupBy()
