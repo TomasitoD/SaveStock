@@ -13,6 +13,9 @@ public enum EstadoCorreo
 
     Enviado,
 
-    /// <summary>Reservado para cuando se agote el número de reintentos (todavía sin uso).</summary>
+    /// <summary>
+    /// Agotó los <see cref="ProcesadorColaCorreos.MaximoIntentos"/> intentos sin poder enviarse (RF-NOT-10).
+    /// El enviador ya no lo vuelve a tomar; su motivo queda en UltimoError.
+    /// </summary>
     Fallido,
 }

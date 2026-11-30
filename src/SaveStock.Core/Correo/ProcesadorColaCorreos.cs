@@ -7,12 +7,19 @@ namespace SaveStock.Core.Correo;
 /// <summary>
 /// Envía los correos Pendientes de la cola (RF-NOT-09). Cada correo se reclama de forma atómica
 /// antes de enviarlo, así que ejecutar el procesador dos veces, o dos procesadores a la vez,
-/// no manda el mismo correo dos veces (RF-NOT-12).
+/// no manda el mismo correo dos veces (RF-NOT-12). Un correo que falla se reintenta en las
+/// próximas ejecuciones hasta <see cref="MaximoIntentos"/> veces; después queda Fallido (RF-NOT-10).
 /// </summary>
 public class ProcesadorColaCorreos
 {
     /// <summary>Largo máximo del mensaje que se guarda en UltimoError.</summary>
     public const int LargoMaximoError = 200;
+
+    /// <summary>
+    /// Cuántas veces se intenta enviar un correo antes de darlo por Fallido (RF-NOT-10).
+    /// Cada ejecución del enviador hace como máximo un intento por correo.
+    /// </summary>
+    public const int MaximoIntentos = 3;
 
     private readonly CoreDbContext _db;
     private readonly IEnviadorCorreo _enviador;
@@ -27,7 +34,8 @@ public class ProcesadorColaCorreos
 
     /// <summary>
     /// Hace una pasada por la cola: intenta enviar cada correo que estaba Pendiente al empezar.
-    /// Un correo que falla vuelve a Pendiente y se reintenta en la próxima ejecución, no en esta.
+    /// Un correo que falla vuelve a Pendiente y se reintenta en la próxima ejecución, no en esta;
+    /// si con ese fallo llegó a <see cref="MaximoIntentos"/>, queda Fallido y no se vuelve a tomar.
     /// </summary>
     public async Task<ResumenEnvio> ProcesarAsync(CancellationToken cancelacion = default)
     {
@@ -57,8 +65,10 @@ public class ProcesadorColaCorreos
             catch (Exception ex) when (ex is not OperationCanceledException || !cancelacion.IsCancellationRequested)
             {
                 var error = ResumirError(ex);
-                await DevolverAPendienteAsync(id, error);
-                fallos.Add(new FalloEnvio(id, correo.Destinatario, error));
+                var intentos = correo.Intentos + 1;
+                var estado = intentos >= MaximoIntentos ? EstadoCorreo.Fallido : EstadoCorreo.Pendiente;
+                await RegistrarFalloAsync(id, intentos, estado, error);
+                fallos.Add(new FalloEnvio(id, correo.Destinatario, error, intentos, estado));
                 continue;
             }
 
@@ -94,16 +104,27 @@ public class ProcesadorColaCorreos
             .ExecuteUpdateAsync(s => s
                 .SetProperty(c => c.Estado, EstadoCorreo.Enviado)
                 .SetProperty(c => c.FechaEnvio, ahora)
+                .SetProperty(c => c.FechaUltimoIntento, ahora)
                 .SetProperty(c => c.UltimoError, (string?)null));
     }
 
-    private async Task DevolverAPendienteAsync(int id, string error)
+    /// <summary>
+    /// Guarda el intento fallido: suma el intento, la hora y el motivo, y deja el correo Pendiente
+    /// (se reintenta en la próxima ejecución) o Fallido (ya no se vuelve a tomar).
+    /// Los intentos y el estado nuevo ya vienen calculados: este proceso reclamó el correo (está
+    /// Enviando), así que nadie más lo cambió desde que se leyó. La condición Estado = Enviando lo
+    /// asegura: solo se actualiza el correo que este proceso tiene reclamado.
+    /// </summary>
+    private async Task RegistrarFalloAsync(int id, int intentos, EstadoCorreo estado, string error)
     {
+        var ahora = _reloj.AhoraUtc;
+
         await _db.CorreosEnCola
-            .Where(c => c.Id == id)
+            .Where(c => c.Id == id && c.Estado == EstadoCorreo.Enviando)
             .ExecuteUpdateAsync(s => s
-                .SetProperty(c => c.Estado, EstadoCorreo.Pendiente)
-                .SetProperty(c => c.Intentos, c => c.Intentos + 1)
+                .SetProperty(c => c.Estado, estado)
+                .SetProperty(c => c.Intentos, intentos)
+                .SetProperty(c => c.FechaUltimoIntento, ahora)
                 .SetProperty(c => c.UltimoError, error));
     }
 

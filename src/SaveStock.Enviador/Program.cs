@@ -47,7 +47,9 @@ try
 
     foreach (var fallo in resumen.Fallos)
     {
-        Console.WriteLine($"No se pudo enviar el correo {fallo.CorreoId} a {fallo.Destinatario}: {fallo.Error} Queda Pendiente.");
+        // Pendiente: se reintenta en la próxima ejecución. Fallido: agotó los intentos y ya no se toma (RF-NOT-10).
+        var queda = fallo.Estado == EstadoCorreo.Fallido ? "Queda Fallido." : "Queda Pendiente.";
+        Console.WriteLine($"No se pudo enviar el correo {fallo.CorreoId} a {fallo.Destinatario}: {fallo.Error} {queda}");
     }
 
     Console.WriteLine($"Enviados: {resumen.Enviados}, fallidos: {resumen.Fallidos}, pendientes: {resumen.Pendientes}");

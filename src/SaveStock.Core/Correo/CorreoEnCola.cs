@@ -20,6 +20,9 @@ public class CorreoEnCola
 
     public DateTime FechaCreacion { get; set; }
 
+    /// <summary>Cuándo el enviador lo intentó por última vez, haya salido o no (UTC). Vacía si nunca se intentó.</summary>
+    public DateTime? FechaUltimoIntento { get; set; }
+
     public DateTime? FechaEnvio { get; set; }
 
     /// <summary>Mensaje corto del último fallo, sin credenciales.</summary>
