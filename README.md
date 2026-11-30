@@ -483,6 +483,23 @@ integración con Gestión de permisos** es
 `tests/SaveStock.Tests/Integracion/InventarioConGestionPermisosTests.cs`: usa los dos servicios reales,
 sin dobles y sin levantar la aplicación.
 
+### Pruebas de regresión de la Asignación 3
+
+Cada hallazgo de la auditoría (ver `docs/bitacora-asignacion-3.md`) tiene una prueba que falla sobre el
+código anterior a su corrección y pasa en el actual. Todas se ejecutan con el mismo `dotnet test`; para
+correr solo esas:
+
+```bash
+dotnet test --filter "FullyQualifiedName~UltimoDiaPosible|FullyQualifiedName~MismoProveedorConOtrasMayusculas|FullyQualifiedName~Desactivado_NoRecibe|FullyQualifiedName~NoLoNotificaASiMismo"
+```
+
+| Hallazgo | Prueba |
+|---|---|
+| H1 | `RangoFechasTests.Crear_HastaElUltimoDiaPosible_EsValidoYNoTieneLimiteSuperior` y `ReportesTests.Reporte_HastaElUltimoDiaPosible_Responde200` |
+| H2 | `ServicioReportesInventarioTests.ComprasPorProveedor_MismoProveedorConOtrasMayusculas_SaleEnUnaSolaFilaConElNombreDeLaPrimeraOrden` |
+| H3 | `NotificacionesDeGestionPermisosTests.Rechazar_SolicitanteDesactivado_NoRecibeNotificacionNiCorreo` y `NotificacionesDeOrdenesCompraTests.RecibirOrden_CreadorDesactivado_NoRecibeNotificacionNiCorreo` |
+| H4 | `NotificacionesDeGestionPermisosTests.CrearSolicitud_DeUnAdministrador_NoLoNotificaASiMismo` |
+
 ### Qué prueba identifica cada requisito RF-GP
 
 Cada prueba de Gestión de permisos lleva `[Trait("Requisito", "RF-GP-..")]` con su requisito. Algunas:

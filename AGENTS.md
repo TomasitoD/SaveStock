@@ -60,6 +60,23 @@ Antes de dar un trabajo por terminado, los tres comandos pasan sin errores.
 - **Commits**: Conventional Commits en español, atómicos, en imperativo y con el ID del requisito:
   `feat: notifica a los Administradores al crear una solicitud (RF-NOT-01)`.
 
+## Reglas aprendidas de la auditoría (Asignación 3)
+
+Cada regla viene de un defecto real que pasó la primera revisión (ver `docs/bitacora-asignacion-3.md`).
+
+- **Una regla general vive en un solo lugar por el que pasan todos los caminos** (hallazgo H3). Si "un
+  usuario desactivado no recibe nada" vale para un evento, vale para todos: se pone en el método común
+  (`ServicioNotificaciones.NotificarAUsuarioAsync`), no en cada llamador ni en una sola consulta.
+- **Quien provoca un evento no se notifica a sí mismo** (hallazgo H4), salvo que el criterio lo pida.
+- **Ninguna entrada produce un 500** (hallazgo H1, RD-07). Para cada parámetro que llega de la petición,
+  prueba los extremos: vacío, formato inválido, valores fuera de rango y los límites del tipo
+  (`0001-01-01`, `9999-12-31`, `int.MaxValue`, textos muy largos).
+- **Los textos libres que se agrupan o se comparan** (nombres de proveedor y similares) **no distinguen
+  mayúsculas** (hallazgo H2). Prueba siempre con dos escrituras del mismo valor.
+- **Para cada criterio, agrega las pruebas de sus casos límite** aunque el criterio no los nombre: un
+  usuario desactivado, quien actúa es también destinatario, sin datos en el rango, el último día del
+  rango, ningún Administrador activo.
+
 ## Restricciones
 
 - **Nunca leas, muestres ni modifiques el archivo `.env`.** Tiene credenciales reales. Si necesitas un
