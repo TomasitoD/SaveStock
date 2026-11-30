@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using SaveStock.Core.Auditoria;
 using SaveStock.Core.Comun;
 using SaveStock.Core.ControlAcceso.Entidades;
 using SaveStock.Core.Documentos;
@@ -29,7 +30,11 @@ public sealed class ServicioDocumentosTests : IDisposable
         }
     }
 
-    private ServicioDocumentos Servicio() => new(_bd.CrearContexto(), _configuracion, _reloj);
+    private ServicioDocumentos Servicio()
+    {
+        var db = _bd.CrearContexto();
+        return new ServicioDocumentos(db, _configuracion, _reloj, new ServicioAuditoria(db, _reloj));
+    }
 
     private static MemoryStream Contenido(string texto) => new(Encoding.UTF8.GetBytes(texto));
 

@@ -64,6 +64,9 @@ public static class Permisos
 
         // Cola de correos (#71): solo el Administrador la consulta (RF-NOT-11).
         [Operacion.ConsultarColaCorreos] = NivelAcceso.Administrador,
+
+        // Auditoría (#76): el historial solo lo consulta un Administrador (RF-AUD-07).
+        [Operacion.ConsultarHistorialAuditoria] = NivelAcceso.Administrador,
     };
 
     /// <summary>

@@ -1,3 +1,4 @@
+using SaveStock.Core.Auditoria;
 using SaveStock.Core.Comun;
 using SaveStock.Core.ControlAcceso.Administracion;
 using SaveStock.Core.ControlAcceso.Entidades;
@@ -17,7 +18,7 @@ public sealed class ServicioAdministracionUsuariosTests : IDisposable
     private ServicioAdministracionUsuarios CrearServicio()
     {
         var db = _base.CrearContexto();
-        return new ServicioAdministracionUsuarios(db, new GestorSesiones(db, _reloj));
+        return new ServicioAdministracionUsuarios(db, new GestorSesiones(db, _reloj), new ServicioAuditoria(db, _reloj));
     }
 
     private GestorSesiones CrearGestor() => new(_base.CrearContexto(), _reloj);
@@ -177,7 +178,7 @@ public sealed class ServicioAdministracionUsuariosTests : IDisposable
         var vieja = await CrearGestor().CrearAsync(otro);
         await CrearServicio().DesactivarAsync(admin.Id, otro.Id);
 
-        var resultado = await CrearServicio().ReactivarAsync(otro.Id);
+        var resultado = await CrearServicio().ReactivarAsync(admin.Id, otro.Id);
 
         Assert.True(resultado.Exito);
         Assert.True((await LeerUsuarioAsync(otro.Id)).Activo);
@@ -187,7 +188,9 @@ public sealed class ServicioAdministracionUsuariosTests : IDisposable
     [Fact]
     public async Task Reactivar_un_id_inexistente_da_no_encontrado()
     {
-        var resultado = await CrearServicio().ReactivarAsync(9999);
+        var admin = await _base.CrearUsuarioAsync("admin@negocio.com", rol: Rol.Administrador);
+
+        var resultado = await CrearServicio().ReactivarAsync(admin.Id, 9999);
 
         Assert.Equal(TipoError.NoEncontrado, resultado.TipoError);
     }

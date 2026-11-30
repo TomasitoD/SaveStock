@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SaveStock.Core.Auditoria;
 using SaveStock.Core.Comun;
 using SaveStock.Core.ControlAcceso.Entidades;
 using SaveStock.Core.ControlAcceso.Seguridad;
@@ -26,20 +27,24 @@ public class ServicioContrasenas
     public const string MensajeUsuarioNoEncontrado = "No existe un usuario con ese id.";
     public const string AsuntoForzado = "Un administrador restableció tu contraseña de SaveStock";
     public const string MensajeForzado = "Se restableció la contraseña y se le envió al usuario un código para definir una nueva.";
+    public const string MensajeAdministradorNoExiste = "No existe el usuario que hace el cambio.";
 
     private readonly CoreDbContext _db;
     private readonly IReloj _reloj;
     private readonly GestorSesiones _sesiones;
     private readonly ICorreoCola _correos;
     private readonly ConfiguracionSaveStock _configuracion;
+    private readonly ServicioAuditoria _auditoria; // Auditoría (#76)
 
-    public ServicioContrasenas(CoreDbContext db, IReloj reloj, GestorSesiones sesiones, ICorreoCola correos, ConfiguracionSaveStock configuracion)
+    public ServicioContrasenas(
+        CoreDbContext db, IReloj reloj, GestorSesiones sesiones, ICorreoCola correos, ConfiguracionSaveStock configuracion, ServicioAuditoria auditoria)
     {
         _db = db;
         _reloj = reloj;
         _sesiones = sesiones;
         _correos = correos;
         _configuracion = configuracion;
+        _auditoria = auditoria;
     }
 
     /// <summary>
@@ -123,6 +128,13 @@ public class ServicioContrasenas
         usuario.IntentosFallidos = 0;
         usuario.BloqueadoHasta = null;
 
+        // Auditoría (#76, RF-AUD-05): actúa el propio usuario; el origen del código dice si el proceso lo
+        // inició él (recuperación) o un Administrador (forzado). Nunca se guardan la contraseña, su hash ni el código.
+        _auditoria.Registrar(
+            usuario, AccionAuditoria.RestablecerContrasena, EntidadAuditada.Usuario, usuario.Id,
+            anterior: null,
+            nuevo: new { IniciadoPor = codigo.Origen.ToString() });
+
         // RevocarTodasAsync usa el mismo contexto: su SaveChanges guarda también lo anterior.
         await _sesiones.RevocarTodasAsync(usuario.Id);
 
@@ -167,7 +179,9 @@ public class ServicioContrasenas
     /// contraseña aleatoria que nadie conoce (la anterior deja de servir), revoca las sesiones,
     /// invalida los códigos anteriores y encola un código nuevo para que el usuario defina la suya.
     /// </summary>
-    public async Task<Resultado> ForzarRestablecimientoAsync(int usuarioId)
+    /// <param name="idAdministrador">Quién lo fuerza (el usuario de la sesión), para la auditoría.</param>
+    /// <param name="usuarioId">A quién se le restablece la contraseña.</param>
+    public async Task<Resultado> ForzarRestablecimientoAsync(int idAdministrador, int usuarioId)
     {
         var usuario = await _db.Usuarios.FindAsync(usuarioId);
         if (usuario is null)
@@ -175,8 +189,22 @@ public class ServicioContrasenas
             return Resultado.Error(TipoError.NoEncontrado, MensajeUsuarioNoEncontrado);
         }
 
+        // Auditoría (#76): el registro necesita el correo de quien hace el cambio.
+        var administrador = await _db.Usuarios.FindAsync(idAdministrador);
+        if (administrador is null)
+        {
+            return Resultado.Error(TipoError.NoEncontrado, MensajeAdministradorNoExiste);
+        }
+
         usuario.HashContrasena = HasherContrasenas.Hashear(GeneradorTokens.GenerarContrasenaAleatoria());
         var codigo = EmitirCodigo(usuario, OrigenCodigoRecuperacion.Administrador);
+
+        // Auditoría (#76, RF-AUD-05): actúa el Administrador. Se guarda en el SaveChanges de RevocarTodasAsync,
+        // junto con el hash nuevo. Nunca se guardan la contraseña, su hash ni el código.
+        _auditoria.Registrar(
+            administrador, AccionAuditoria.ForzarRestablecimientoContrasena, EntidadAuditada.Usuario, usuario.Id,
+            anterior: null,
+            nuevo: new { IniciadoPor = OrigenCodigoRecuperacion.Administrador.ToString() });
         await _sesiones.RevocarTodasAsync(usuario.Id);
 
         var cuerpo = $"Hola, {usuario.Nombre}:\n\n"

@@ -1,3 +1,4 @@
+using SaveStock.Core.Auditoria;
 using Microsoft.EntityFrameworkCore;
 using SaveStock.Core.ControlAcceso.Administracion;
 using SaveStock.Core.ControlAcceso.Entidades;
@@ -57,14 +58,14 @@ public sealed class NotificacionesDeGestionPermisosTests : IDisposable
     private ServicioGestionPermisos GestionPermisos()
     {
         var contexto = NuevoContexto();
-        return new ServicioGestionPermisos(contexto, _reloj, NotificacionesDePrueba.Crear(contexto, _reloj));
+        return new ServicioGestionPermisos(contexto, _reloj, NotificacionesDePrueba.Crear(contexto, _reloj), new ServicioAuditoria(contexto, _reloj));
     }
 
     /// <summary>La administración de usuarios real con un contexto nuevo, como si fuera otra petición.</summary>
     private ServicioAdministracionUsuarios Administracion()
     {
         var contexto = NuevoContexto();
-        return new ServicioAdministracionUsuarios(contexto, new GestorSesiones(contexto, _reloj));
+        return new ServicioAdministracionUsuarios(contexto, new GestorSesiones(contexto, _reloj), new ServicioAuditoria(contexto, _reloj));
     }
 
     private ServicioNotificaciones Notificaciones() => NotificacionesDePrueba.Crear(NuevoContexto(), _reloj);

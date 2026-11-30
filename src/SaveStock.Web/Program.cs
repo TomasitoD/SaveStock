@@ -64,6 +64,9 @@ app.MapReportesEndpoints();
 // Notificaciones (#70)
 app.MapNotificacionesEndpoints();
 
+// Auditoría (#76)
+app.MapAuditoriaEndpoints();
+
 app.Run();
 
 /// <summary>Visible para las pruebas de integración (WebApplicationFactory&lt;Program&gt;).</summary>
