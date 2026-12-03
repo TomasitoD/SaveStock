@@ -79,6 +79,11 @@ public enum Operacion
     ConsultarReporteSolicitudesPermiso,
     ConsultarReporteComprasPorProveedor,
 
+    // Reportes de compras, ventas y general (#123)
+    ConsultarReporteCompras,
+    ConsultarReporteVentas,
+    ConsultarReporteGeneral,
+
     // Notificaciones (#70)
     ConsultarNotificaciones,
     MarcarNotificacionLeida,
