@@ -9,6 +9,8 @@ namespace SaveStock.Core.Correo;
 /// antes de enviarlo, así que ejecutar el procesador dos veces, o dos procesadores a la vez,
 /// no manda el mismo correo dos veces (RF-NOT-12). Un correo que falla se reintenta en las
 /// próximas ejecuciones hasta <see cref="MaximoIntentos"/> veces; después queda Fallido (RF-NOT-10).
+/// Un correo que quedó en Enviando porque el enviador se cortó vuelve a la cola pasado
+/// <see cref="TiempoLimiteEnviando"/> (#34).
 /// </summary>
 public class ProcesadorColaCorreos
 {
@@ -20,6 +22,15 @@ public class ProcesadorColaCorreos
     /// Cada ejecución del enviador hace como máximo un intento por correo.
     /// </summary>
     public const int MaximoIntentos = 3;
+
+    /// <summary>
+    /// Cuánto puede estar un correo en Enviando antes de darlo por interrumpido (#34). Un envío por
+    /// SMTP tarda segundos; si pasó este tiempo, el enviador que lo reclamó se cortó (Ctrl+C, caída).
+    /// </summary>
+    public static readonly TimeSpan TiempoLimiteEnviando = TimeSpan.FromMinutes(10);
+
+    /// <summary>Lo que queda en UltimoError de un correo que se recuperó de Enviando.</summary>
+    public const string MensajeEnvioInterrumpido = "El envío se interrumpió antes de terminar.";
 
     private readonly CoreDbContext _db;
     private readonly IEnviadorCorreo _enviador;
@@ -39,6 +50,8 @@ public class ProcesadorColaCorreos
     /// </summary>
     public async Task<ResumenEnvio> ProcesarAsync(CancellationToken cancelacion = default)
     {
+        await RecuperarInterrumpidosAsync(cancelacion);
+
         var idsPendientes = await _db.CorreosEnCola
             .Where(c => c.Estado == EstadoCorreo.Pendiente)
             .OrderBy(c => c.Id)
@@ -82,14 +95,50 @@ public class ProcesadorColaCorreos
     }
 
     /// <summary>
-    /// Pasa el correo de Pendiente a Enviando en un solo UPDATE con la condición Estado = Pendiente.
+    /// Devuelve a la cola los correos que quedaron en Enviando porque el enviador que los reclamó se
+    /// interrumpió (#34). Solo toma los que llevan más de <see cref="TiempoLimiteEnviando"/> desde que se
+    /// reclamaron, así no le quita un correo a otro enviador que lo está mandando ahora mismo.
+    /// El intento cortado cuenta como intento: si con él llega a <see cref="MaximoIntentos"/>, queda
+    /// Fallido; si no, vuelve a Pendiente y se envía en esta misma ejecución.
+    /// </summary>
+    private async Task RecuperarInterrumpidosAsync(CancellationToken cancelacion)
+    {
+        var limite = _reloj.AhoraUtc - TiempoLimiteEnviando;
+
+        // La hora del reclamo está en FechaUltimoIntento. Un correo reclamado antes de este cambio puede
+        // no tenerla; en ese caso se usa la fecha en que se encoló.
+        var interrumpidos = _db.CorreosEnCola
+            .Where(c => c.Estado == EstadoCorreo.Enviando && (c.FechaUltimoIntento ?? c.FechaCreacion) < limite);
+
+        // Primero los que ya no tienen intentos: quedan Fallido.
+        await interrumpidos
+            .Where(c => c.Intentos + 1 >= MaximoIntentos)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(c => c.Estado, EstadoCorreo.Fallido)
+                .SetProperty(c => c.Intentos, c => c.Intentos + 1)
+                .SetProperty(c => c.UltimoError, MensajeEnvioInterrumpido), cancelacion);
+
+        // Los demás vuelven a Pendiente.
+        await interrumpidos
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(c => c.Estado, EstadoCorreo.Pendiente)
+                .SetProperty(c => c.Intentos, c => c.Intentos + 1)
+                .SetProperty(c => c.UltimoError, MensajeEnvioInterrumpido), cancelacion);
+    }
+
+    /// <summary>
+    /// Pasa el correo de Pendiente a Enviando en un solo UPDATE con la condición Estado = Pendiente,
+    /// y anota la hora en FechaUltimoIntento (con ella se detecta un envío interrumpido, #34).
     /// Si otro proceso lo reclamó primero, el UPDATE no afecta ninguna fila y devuelve false.
     /// </summary>
     private async Task<bool> ReclamarAsync(int id, CancellationToken cancelacion)
     {
+        var ahora = _reloj.AhoraUtc;
         var filas = await _db.CorreosEnCola
             .Where(c => c.Id == id && c.Estado == EstadoCorreo.Pendiente)
-            .ExecuteUpdateAsync(s => s.SetProperty(c => c.Estado, EstadoCorreo.Enviando), cancelacion);
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(c => c.Estado, EstadoCorreo.Enviando)
+                .SetProperty(c => c.FechaUltimoIntento, ahora), cancelacion);
 
         return filas == 1;
     }
