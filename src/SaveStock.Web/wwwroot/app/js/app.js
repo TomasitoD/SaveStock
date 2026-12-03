@@ -32,6 +32,8 @@ async function navegar() {
     const numero = ++numeroNavegacion;
     const { camino, parametros } = leerDireccion();
     cerrarMenu();
+    // Una ventana abierta (por ejemplo, "Nueva orden") pertenece a la pantalla anterior: se cierra.
+    document.querySelectorAll('dialog[open]').forEach(dialogo => dialogo.close());
 
     // 1. Pantallas de acceso: no piden sesión. Si ya hay una, se va al inicio.
     const deAcceso = buscarRuta(rutasAcceso, camino);
