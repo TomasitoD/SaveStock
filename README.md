@@ -35,8 +35,11 @@ reintentos limitados, estado `Fallido` y consulta para el Administrador (ver la
 Las **Asignaciones 3 y 4** auditan lo delegado en la Práctica 5 y agregan la sexta pieza del Core, el
 **historial de auditoría** (ver [Auditoría](#auditoría)).
 
-El **proyecto final** agrega al módulo de negocio el **catálogo de productos** con marca de stock bajo
-(ver [Productos](#productos)), corrige los hallazgos de seguimiento (un Estándar solo recibe sus propias
+El **proyecto final** completa el ciclo del inventario: **catálogo de productos** con marca de stock bajo
+(ver [Productos](#productos)), **proveedores** con el costo de cada producto y **órdenes de compra por
+productos** donde lo que realmente llega entra al stock y define lo que se paga (ver
+[Proveedores](#proveedores)), **ventas** que descuentan el stock solas (ver [Ventas](#ventas)) y reportes
+de compras, ventas y **ganancia o pérdida** exportables a Excel (ver [Reportes](#reportes)). Además corrige los hallazgos de seguimiento (un Estándar solo recibe sus propias
 órdenes, dos cambios simultáneos de estado no se pisan y un correo interrumpido vuelve a la cola) y
 entrega una **interfaz web completa** en **<http://localhost:5080/app/>** para usar todo el sistema desde
 el navegador (ver [Interfaz web](#interfaz-web)).
@@ -831,13 +834,15 @@ Entra con el Administrador inicial (`admin@example.com` / `Admin12345` con el `.
 | Iniciar sesión, registro, recuperar y restablecer | `#/iniciar-sesion`, `#/registro`, `#/recuperar`, `#/restablecer` | Cualquiera | Control de acceso desde el navegador |
 | Inicio | `#/inicio` | Con sesión | Resumen: notificaciones sin leer, órdenes por estado, productos con stock bajo y, para el Administrador, solicitudes pendientes y correos fallidos |
 | Productos | `#/productos` | Con sesión (editar: Administrador) | Buscar, filtrar por stock bajo, crear, editar y eliminar |
-| Órdenes de compra | `#/ordenes` | Con sesión | Crear, enviar, recibir y cancelar según el estado, y ver el total en dólares |
+| Órdenes de compra | `#/ordenes` | Con sesión | Elegir un proveedor y las cantidades de sus productos (sin precios), enviar, recibir indicando lo que llegó y cancelar según el estado; ver lo pedido contra lo recibido y el total en dólares |
+| Ventas | `#/ventas` | Con sesión | Caja: elegir productos con stock y cantidades; el precio sale del catálogo y el stock se descuenta solo |
 | Documentos | `#/documentos` | Con sesión | Subir (también arrastrando el archivo), descargar y eliminar |
 | Permisos | `#/permisos` | Con sesión (resolver: Administrador) | Pedir un permiso, ver mis solicitudes, aprobar o rechazar con motivo |
 | Notificaciones | `#/notificaciones` | Con sesión | Bandeja, marcar como leída y desactivar el correo |
-| Reportes | `#/reportes` | Con sesión | Los dos reportes con filtro de fechas |
+| Reportes | `#/reportes` | Con sesión (General: Administrador) | Pestañas Compras, Ventas, General (ganancia o pérdida, exportable a Excel) y Permisos, con filtro de fechas |
 | Usuarios | `#/admin/usuarios` | Administrador | Cambiar rol, desactivar, reactivar y forzar el restablecimiento de contraseña |
 | Auditoría | `#/admin/auditoria` | Administrador | Historial filtrable por usuario, entidad y fechas, con el valor anterior y el nuevo |
+| Proveedores | `#/admin/proveedores` | Administrador | Proveedores y los productos que ofrece cada uno con su costo |
 | Cola de correos | `#/admin/correos` | Administrador | Correos por estado, intentos y último error |
 | Perfil | `#/perfil` | Con sesión | Mis datos, cambiar contraseña y cerrar sesión |
 
