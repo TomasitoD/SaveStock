@@ -17,7 +17,8 @@ defectos de la variante B: cada defecto está plantado en su propia etiqueta, y 
 
 La **Práctica 3** pone a funcionar el **módulo de inventario**: las órdenes de compra se crean, se
 consultan, se envían, se reciben y se cancelan (ver la [sección 9](#9-órdenes-de-compra-rf-neg-02-a-rf-neg-06-rf-neg-09-rd-04-rd-07-rd-09)).
-Un Estándar solo puede recibir una orden si un Administrador le aprobó el permiso.
+Un Estándar solo puede recibir una orden si un Administrador le aprobó el permiso, y solo recibe las
+suyas: la orden de otro usuario le responde `404`, igual que al consultarla.
 
 La **Práctica 4** agrega la tercera pieza del Core, el **manejador de documentos** (subir, listar,
 descargar y eliminar de forma lógica, ver la [sección 10](#10-documentos-rf-doc-01-a-rf-doc-05-rd-06-rd-07)),
@@ -1632,6 +1633,10 @@ curl -s -w ' -> %{http_code}\n' -X POST "$API/api/ordenes/$ORDEN/recibir" -H "Au
 
 Resultado: primero `{"mensaje":"Necesitas el permiso RecibirOrdenesDeCompra aprobado para recibir órdenes."} -> 403`,
 después `Aprobar -> 200`, `"estado":"Recibida"` con `200`, y por último un `400` porque Recibida es terminal.
+
+Con el permiso, un Estándar solo recibe **sus propias** órdenes: si Tito tuviera el permiso aprobado e
+intentara recibir la orden de Sofía, recibiría `404` (como al consultarla). El Administrador recibe
+cualquier orden sin pedir el permiso.
 
 **9.7 Persistencia (RD-09).** Reinicia la web y consulta la orden: sigue en Recibida.
 
