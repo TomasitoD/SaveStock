@@ -20,6 +20,7 @@ export const rutas = [
     { ruta: '#/perfil', titulo: 'Mi perfil', icono: 'perfil', grupo: 'Cuenta', soloAdmin: false, modulo: () => import('./vistas/perfil.js') },
 
     { ruta: '#/admin/usuarios', titulo: 'Usuarios', icono: 'usuarios', grupo: 'Administración', soloAdmin: true, modulo: () => import('./vistas/admin-usuarios.js') },
+    { ruta: '#/admin/proveedores', titulo: 'Proveedores', icono: 'caja', grupo: 'Administración', soloAdmin: true, modulo: () => import('./vistas/admin-proveedores.js') },
     { ruta: '#/admin/auditoria', titulo: 'Auditoría', icono: 'auditoria', grupo: 'Administración', soloAdmin: true, modulo: () => import('./vistas/admin-auditoria.js') },
     { ruta: '#/admin/correos', titulo: 'Cola de correos', icono: 'correos', grupo: 'Administración', soloAdmin: true, modulo: () => import('./vistas/admin-correos.js') },
 ];
