@@ -302,3 +302,45 @@ export function codigoDeBarras(texto) {
 export function avisarCambioNotificaciones() {
     window.dispatchEvent(new Event('savestock:notificaciones'));
 }
+
+// ---------- Piezas del módulo de negocio (inicio, productos, órdenes, documentos) ----------
+
+/**
+ * Indicador con etiqueta y cifra: kpi('Stock bajo', 7, { href: '#/productos?filtro=stock-bajo', alerta: true, detalle: 'productos' })
+ * Con href es un enlace; con alerta se marca en amarillo. Si el valor es null muestra "—".
+ */
+export function kpi(etiqueta, valor, opciones = {}) {
+    return el(opciones.href ? 'a' : 'div', { class: opciones.alerta ? 'kpi kpi-alerta' : 'kpi', href: opciones.href },
+        el('span', { class: 'kpi-etiqueta' }, etiqueta),
+        el('span', { class: 'kpi-valor' }, valor ?? '—'),
+        opciones.detalle ? el('span', { class: 'kpi-detalle' }, opciones.detalle) : null);
+}
+
+/** 1536 → "1.5 KB". */
+export function formatearTamano(bytes) {
+    if (bytes === null || bytes === undefined) {
+        return '—';
+    }
+    const unidades = ['B', 'KB', 'MB', 'GB'];
+    let valor = bytes;
+    let indice = 0;
+    while (valor >= 1024 && indice < unidades.length - 1) {
+        valor /= 1024;
+        indice++;
+    }
+    return `${indice === 0 ? valor : valor.toFixed(1)} ${unidades[indice]}`;
+}
+
+/** Texto de un input numérico como número, o null si está vacío (el servidor decide qué hacer). */
+export function numeroOVacio(texto) {
+    return texto === undefined || texto === null || String(texto).trim() === '' ? null : Number(texto);
+}
+
+/** Llama a la función cuando el usuario deja de escribir por "espera" milisegundos (para búsquedas). */
+export function alDejarDeEscribir(funcion, espera = 300) {
+    let temporizador;
+    return (...argumentos) => {
+        clearTimeout(temporizador);
+        temporizador = setTimeout(() => funcion(...argumentos), espera);
+    };
+}
