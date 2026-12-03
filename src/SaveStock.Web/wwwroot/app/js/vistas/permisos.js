@@ -35,13 +35,6 @@ function nombrePermiso(valor) {
     return PERMISOS.find(p => p.valor === valor)?.nombre ?? valor;
 }
 
-/** Igual que insigniaEstado, pero "Aplicada" (el permiso ya se otorgó) sale en verde. */
-function insigniaSolicitud(estado) {
-    return estado === 'Aplicada'
-        ? el('span', { class: 'insignia insignia-exito' }, 'Aplicada')
-        : insigniaEstado(estado);
-}
-
 export async function mostrar(contenedor, parametros) {
     const admin = esAdministrador();
     const pestana = admin && parametros.pestana !== 'mias' ? 'pendientes' : 'mias';
@@ -92,7 +85,7 @@ async function cargarMias(zonaTabla) {
     zonaTabla.replaceChildren(tabla([
         { titulo: 'N.º', valor: s => el('span', { class: 'mono' }, s.id) },
         { titulo: 'Permiso', valor: s => nombrePermiso(s.permiso) },
-        { titulo: 'Estado', valor: s => insigniaSolicitud(s.estado) },
+        { titulo: 'Estado', valor: s => insigniaEstado(s.estado) },
         { titulo: 'Pedida', valor: s => formatearFecha(s.fechaCreacion) },
         { titulo: 'Resuelta', valor: s => resolucion(s) },
         { titulo: 'Motivo del rechazo', valor: s => s.motivoRechazo ?? el('span', { class: 'texto-suave' }, '—') },
@@ -148,9 +141,9 @@ function ayudaEstados() {
     return el('section', { class: 'tarjeta' },
         el('h2', {}, 'Cómo avanza una solicitud'),
         el('div', { class: 'datos' },
-            el('div', {}, insigniaSolicitud('Pendiente')), el('p', {}, 'Espera que un Administrador la revise.'),
-            el('div', {}, insigniaSolicitud('Aplicada')), el('p', {}, 'Se aprobó y ya tienes el permiso.'),
-            el('div', {}, insigniaSolicitud('Rechazada')), el('p', {}, 'No se aprobó. El motivo aparece en la tabla.')),
+            el('div', {}, insigniaEstado('Pendiente')), el('p', {}, 'Espera que un Administrador la revise.'),
+            el('div', {}, insigniaEstado('Aplicada')), el('p', {}, 'Se aprobó y ya tienes el permiso.'),
+            el('div', {}, insigniaEstado('Rechazada')), el('p', {}, 'No se aprobó. El motivo aparece en la tabla.')),
         el('p', { class: 'texto-suave', style: { marginTop: '14px' } }, 'Recibes una notificación cuando se resuelve.'));
 }
 

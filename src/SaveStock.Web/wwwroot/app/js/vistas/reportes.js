@@ -10,7 +10,7 @@
 
 import { api } from '../api.js';
 import { esAdministrador } from '../sesion.js';
-import { el, cabecera, tabla, campo, alerta, cargando, formatearDop, icono } from '../ui.js';
+import { el, cabecera, tabla, campo, alerta, cargando, formatearDop, icono, kpi } from '../ui.js';
 
 // Color de la barra de cada estado de solicitud (mismos colores que sus insignias).
 const COLOR_ESTADO = { Pendiente: 'aviso', Aprobada: 'info', Aplicada: 'exito', Rechazada: 'peligro' };
@@ -86,10 +86,6 @@ function barra(parte, total, color) {
     const porcentaje = total > 0 ? Math.round((parte / total) * 100) : 0;
     return el('div', { class: `barra-dato${color ? ` barra-dato-${color}` : ''}`, role: 'img', 'aria-label': `${porcentaje} %` },
         el('span', { style: { width: `${porcentaje}%` } }));
-}
-
-function kpi(etiqueta, valor) {
-    return el('div', { class: 'kpi' }, el('span', { class: 'kpi-etiqueta' }, etiqueta), el('span', { class: 'kpi-valor' }, valor));
 }
 
 function mostrarSolicitudes(zona, respuesta) {

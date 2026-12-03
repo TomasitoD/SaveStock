@@ -40,7 +40,7 @@ export async function mostrar(contenedor, parametros) {
         tabla([
             { titulo: 'N.º', valor: c => el('span', { class: 'mono' }, c.id) },
             { titulo: 'Para', valor: c => el('div', { class: 'celda-doble' }, c.destinatario, el('small', {}, c.asunto)) },
-            { titulo: 'Estado', valor: c => insigniaCorreo(c.estado) },
+            { titulo: 'Estado', valor: c => insigniaEstado(c.estado) },
             { titulo: 'Intentos', valor: c => `${c.intentos} / ${MAXIMO_INTENTOS}`, clase: 'numero' },
             { titulo: 'Creado', valor: c => formatearFecha(c.fechaCreacion) },
             { titulo: 'Último intento', valor: c => formatearFecha(c.fechaUltimoIntento) },
@@ -50,12 +50,6 @@ export async function mostrar(contenedor, parametros) {
 }
 
 /** "Enviando" no tiene color en insigniaEstado; aquí sale en azul porque está en curso. */
-function insigniaCorreo(estado) {
-    return estado === 'Enviando'
-        ? el('span', { class: 'insignia insignia-info' }, 'Enviando')
-        : insigniaEstado(estado);
-}
-
 /** Una etiqueta por estado con cuántos correos hay; cada una lleva a su filtro. */
 function resumen(correos) {
     return el('div', { class: 'rejilla' }, ESTADOS.map(e => {
