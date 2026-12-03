@@ -4,6 +4,7 @@ using SaveStock.Core.Comun;
 using SaveStock.Inventario.Datos;
 using SaveStock.Inventario.OrdenesDeCompra;
 using SaveStock.Inventario.Productos;
+using SaveStock.Inventario.Proveedores;
 using SaveStock.Inventario.Reportes;
 using SaveStock.Inventario.TasaDeCambio;
 using SaveStock.Inventario.Ventas;
@@ -30,6 +31,9 @@ public static class InventarioModulo
 
         // Catálogo de productos (#99)
         services.AddScoped<ServicioProductos>();
+
+        // Proveedores con sus costos (#121)
+        services.AddScoped<ServicioProveedores>();
 
         // Cliente de ExchangeRate-API. El timeout evita que una API lenta deje colgada la petición.
         // RemoveAllLoggers: el registro automático de HttpClient escribe la URL de cada petición,

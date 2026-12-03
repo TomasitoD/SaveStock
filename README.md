@@ -397,6 +397,67 @@ el SKU ya existe en otras mayúsculas, la búsqueda `200` con el producto, la ed
 `"stockBajo":false`, la eliminación `204` y el último `401` porque no lleva sesión. Con el token de un
 Estándar, el listado y la consulta responden `200` y crear, editar o eliminar responden `403`.
 
+## Proveedores
+
+Proveedores con los productos que ofrecen y su costo (RF-NEG-15, RF-NEG-16), órdenes de compra por
+productos (RF-NEG-17) y recepción real al stock (RF-NEG-18, RF-NEG-19). Tablas `Proveedores`,
+`ProductosDeProveedor` y `LineasOrdenCompra` de `datos/inventario.db`; las reglas están en
+`src/SaveStock.Inventario/Proveedores/ServicioProveedores.cs` y
+`src/SaveStock.Inventario/OrdenesDeCompra/ServicioOrdenesCompra.cs`. En la interfaz: **Administración → Proveedores**.
+
+| Operación | Ruta | Quién puede |
+|---|---|---|
+| Listar con productos y costos (RF-NEG-15) | `GET /api/proveedores` | Administrador |
+| Consultar uno | `GET /api/proveedores/{id}` | Administrador |
+| Crear | `POST /api/proveedores` `{ "nombre", "contacto" }` → `201` | Administrador |
+| Editar | `PUT /api/proveedores/{id}` | Administrador |
+| Eliminar | `DELETE /api/proveedores/{id}` → `204` (`409` si tiene órdenes) | Administrador |
+| Ofrecer un producto o cambiar su costo (RF-NEG-16) | `PUT /api/proveedores/{id}/productos/{productoId}` `{ "costoDop" }` | Administrador |
+| Dejar de ofrecerlo | `DELETE /api/proveedores/{id}/productos/{productoId}` | Administrador |
+| Opciones para el formulario de órdenes, **sin costos** (RF-NEG-17) | `GET /api/proveedores/opciones` | Cualquier usuario con sesión |
+
+- El nombre es obligatorio (hasta 100) y único sin distinguir mayúsculas (`409`); el contacto es opcional (hasta 200).
+- **Crear una orden por productos:** `POST /api/ordenes` con `{ "proveedorId", "lineas": [{ "productoId", "cantidad" }] }`.
+  Quien pide no escribe precios: el costo de cada línea se **copia** del catálogo del proveedor en ese
+  momento (si después cambia, la orden conserva el suyo) y `montoDop` = Σ cantidad × costo. Responde `400`
+  si el proveedor no existe, no hay líneas, el proveedor no ofrece un producto, una cantidad no es mayor
+  que 0 o un producto se repite. `proveedor` guarda el nombre del proveedor, así el reporte de compras por
+  proveedor sigue igual.
+- **Formato anterior (legado):** `{ "proveedor", "montoDop" }` se sigue aceptando para no romper los
+  clientes y las pruebas existentes. Crea una orden sin líneas; al recibirla no cambia el stock.
+- **Recibir:** `POST /api/ordenes/{id}/recibir` con el cuerpo opcional
+  `{ "lineas": [{ "productoId", "cantidadRecibida" }] }`. Lo que no se indica llegó completo. Cada cantidad
+  debe estar entre 0 y lo pedido (`400` si no, y nada cambia). En el mismo guardado que el paso a
+  `Recibida` se anota lo recibido por línea, se suma al `stock` del producto y se calcula
+  `montoRecibidoDop` = Σ recibido × costo copiado. Si llegó menos, la orden igual queda `Recibida` y la
+  diferencia queda en cada línea. Siguen igual el permiso `RecibirOrdenesDeCompra`, el `404` de una orden
+  ajena para un Estándar, el `409` de concurrencia y la notificación a quien creó la orden.
+- **Respuesta de una orden:** además de lo anterior trae `proveedorId`, `montoRecibidoDop` y
+  `lineas: [{ productoId, nombreProducto, costoUnitarioDop, cantidadSolicitada, cantidadRecibida, subtotalSolicitadoDop, subtotalRecibidoDop }]`.
+
+> **Si ya habías ejecutado una versión anterior**, borra los datos antes de arrancar
+> (`docker compose down -v`, o `rm -rf datos` sin Docker): `EnsureCreated` no agrega las tablas nuevas
+> ni las columnas `ProveedorId` y `MontoRecibidoDop` a una base `inventario.db` que ya existe.
+
+**Probarlo.** Con el `TOKEN` del administrador del ejemplo de productos y un producto con id `1`:
+
+```bash
+curl -s -X POST "$API/api/proveedores" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"nombre":"Distribuidora Caribe","contacto":"809-555-0101"}'
+curl -s -X PUT "$API/api/proveedores/1/productos/1" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"costoDop":180}'
+ORDEN=$(curl -s -X POST "$API/api/ordenes" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"proveedorId":1,"lineas":[{"productoId":1,"cantidad":10}]}' | jq -r .id)
+curl -s -o /dev/null -X POST "$API/api/ordenes/$ORDEN/enviar" -H "Authorization: Bearer $TOKEN"
+curl -s -X POST "$API/api/ordenes/$ORDEN/recibir" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"lineas":[{"productoId":1,"cantidadRecibida":7}]}'
+curl -s "$API/api/productos/1" -H "Authorization: Bearer $TOKEN" | jq .stock
+```
+
+La orden se crea con `"montoDop":1800`; al recibirla queda `Recibida` con `"montoRecibidoDop":1260`
+(7 × 180) y el stock del producto sube 7 unidades. Con el token de un Estándar, `GET /api/proveedores`
+responde `403` y `GET /api/proveedores/opciones` responde `200` sin ningún costo.
+
 ## Ventas
 
 Órdenes de venta con descuento automático de stock (RF-NEG-20 a RF-NEG-22). Viven en las tablas
