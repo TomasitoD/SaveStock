@@ -711,6 +711,12 @@ textarea:focus {
     flex: 0 1 220px;
 }
 
+/* Cuántas filas quedan después de filtrar: a la derecha, a la altura del control. */
+.filtros-cuenta {
+    margin-left: auto;
+    padding-bottom: 9px;
+}
+
 .filtros .campo > span:first-child {
     font-size: 0.78rem;
     color: var(--tinta-suave);
@@ -844,6 +850,11 @@ a.kpi:hover {
 .tabla .acciones {
     flex-wrap: nowrap;
     justify-content: flex-end;
+}
+
+/* Fechas en una sola línea: "2 dic 2026, 10:05 p. m." no se parte en dos. */
+.tabla .fecha {
+    white-space: nowrap;
 }
 
 /* Columna de botones: el encabezado se alinea a la derecha, igual que los botones de cada fila. */

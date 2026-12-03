@@ -103,7 +103,7 @@ async function cargarMias(zonaTabla) {
         { titulo: 'N.º', valor: s => el('span', { class: 'mono' }, s.id) },
         { titulo: 'Permiso', valor: s => nombrePermiso(s.permiso) },
         { titulo: 'Estado', valor: s => insigniaEstado(s.estado) },
-        { titulo: 'Pedida', valor: s => formatearFecha(s.fechaCreacion) },
+        { titulo: 'Pedida', clase: 'fecha', valor: s => formatearFecha(s.fechaCreacion) },
         { titulo: 'Resuelta', valor: s => resolucion(s) },
         { titulo: 'Motivo del rechazo', valor: s => s.motivoRechazo ?? el('span', { class: 'texto-suave' }, '—') },
     ], respuesta.datos, 'Todavía no has pedido ningún permiso.'));
@@ -199,7 +199,7 @@ async function mostrarHistorial(zona) {
     const selector = el('select', { name: 'estado' },
         el('option', { value: '' }, 'Todos'),
         estados.map(estado => el('option', { value: estado }, estado)));
-    const cuenta = el('p', { class: 'texto-suave', 'aria-live': 'polite' });
+    const cuenta = el('p', { class: 'texto-suave filtros-cuenta', 'aria-live': 'polite' });
     const zonaTabla = el('div');
 
     const pintar = () => {
@@ -210,7 +210,7 @@ async function mostrarHistorial(zona) {
             { titulo: 'Solicitante', valor: s => s.solicitante.nombre },
             { titulo: 'Permiso', valor: s => nombrePermiso(s.permiso) },
             { titulo: 'Estado', valor: s => insigniaEstado(s.estado) },
-            { titulo: 'Pedida', valor: s => formatearFecha(s.fechaCreacion) },
+            { titulo: 'Pedida', clase: 'fecha', valor: s => formatearFecha(s.fechaCreacion) },
             { titulo: 'Resuelta', valor: s => resolucion(s) },
             { titulo: 'Motivo del rechazo', valor: s => s.motivoRechazo ?? el('span', { class: 'texto-suave' }, '—') },
         ], filtradas, selector.value ? 'Ninguna solicitud tiene ese estado.' : 'Todavía nadie ha pedido un permiso.'));
@@ -242,7 +242,7 @@ async function mostrarPendientes(zona) {
         { titulo: 'N.º', valor: s => el('span', { class: 'mono' }, s.id) },
         { titulo: 'Solicitante', valor: s => s.solicitante.nombre },
         { titulo: 'Permiso', valor: s => nombrePermiso(s.permiso) },
-        { titulo: 'Pedida', valor: s => formatearFecha(s.fechaCreacion) },
+        { titulo: 'Pedida', clase: 'fecha', valor: s => formatearFecha(s.fechaCreacion) },
         {
             titulo: 'Acciones',
             clase: 'columna-acciones',
