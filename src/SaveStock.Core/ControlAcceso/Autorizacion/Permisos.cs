@@ -77,6 +77,12 @@ public static class Permisos
 
         // Auditoría (#76): el historial solo lo consulta un Administrador (RF-AUD-07).
         [Operacion.ConsultarHistorialAuditoria] = NivelAcceso.Administrador,
+
+        // Órdenes de venta (#122): cualquier usuario con sesión vende (el Estándar es el cajero).
+        // Que el Estándar vea solo sus ventas lo verifica ServicioVentas (RF-NEG-22).
+        [Operacion.RegistrarVenta] = NivelAcceso.Autenticado,
+        [Operacion.ListarVentas] = NivelAcceso.Autenticado,
+        [Operacion.ConsultarVenta] = NivelAcceso.Autenticado,
     };
 
     /// <summary>
