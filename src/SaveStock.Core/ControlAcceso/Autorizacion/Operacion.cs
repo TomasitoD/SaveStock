@@ -77,4 +77,9 @@ public enum Operacion
 
     // Auditoría (#76)
     ConsultarHistorialAuditoria,
+
+    // Órdenes de venta (#122)
+    RegistrarVenta,
+    ListarVentas,
+    ConsultarVenta,
 }
