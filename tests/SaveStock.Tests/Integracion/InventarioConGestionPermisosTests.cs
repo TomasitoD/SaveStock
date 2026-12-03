@@ -73,14 +73,15 @@ public sealed class InventarioConGestionPermisosTests : IDisposable
         var idOrden = await CrearOrdenEnviadaAsync(estandar);
         var solicitud = await GestionPermisos().CrearSolicitudAsync(estandar, nameof(PermisoSolicitable.RecibirOrdenesDeCompra));
 
-        // Actuar y verificar: con la solicitud sin aprobar, se rechaza y el estado no cambia.
+        // Actuar: intenta recibir con la solicitud sin aprobar, un Administrador la aprueba y lo intenta otra vez.
         var antes = await Ordenes().RecibirAsync(estandar, idOrden);
-        Assert.Equal(TipoError.Prohibido, antes.TipoError);
-        Assert.Equal(EstadoOrdenCompra.Enviada, await EstadoDeAsync(idOrden));
-
-        // Actuar y verificar: cuando un Administrador aprueba, la misma operación se permite.
+        var estadoAntes = await EstadoDeAsync(idOrden);
         await GestionPermisos().AprobarAsync(admin, solicitud.Valor!.Id);
         var despues = await Ordenes().RecibirAsync(estandar, idOrden);
+
+        // Verificar: antes de aprobar se rechaza y el estado no cambia; después, la misma operación se permite.
+        Assert.Equal(TipoError.Prohibido, antes.TipoError);
+        Assert.Equal(EstadoOrdenCompra.Enviada, estadoAntes);
         Assert.True(despues.Exito);
         Assert.Equal(EstadoOrdenCompra.Recibida, await EstadoDeAsync(idOrden));
     }
@@ -358,5 +359,71 @@ public sealed class InventarioConGestionPermisosTests : IDisposable
         Assert.Equal(TipoError.Conflicto, resultado.TipoError);
         Assert.Equal(ServicioOrdenesCompra.MensajeOrdenCambio, resultado.Mensaje);
         Assert.Equal(EstadoOrdenCompra.Cancelada, await EstadoDeAsync(idOrden));
+    }
+
+    [Fact]
+    [Trait("Requisito", "RF-NEG-02")]
+    public async Task ListarOrdenes_DelAdministrador_MuestraLasDeTodos()
+    {
+        // Preparar
+        var ana = await _bd.CrearUsuarioAsync("ana@negocio.com");
+        var luis = await _bd.CrearUsuarioAsync("luis@negocio.com");
+        var admin = await _bd.CrearUsuarioAsync("admin@negocio.com", rol: Rol.Administrador);
+        await Ordenes().CrearAsync(ana, "Proveedor de Ana");
+        await Ordenes().CrearAsync(luis, "Proveedor de Luis");
+
+        // Actuar
+        var ordenes = await Ordenes().ListarAsync(admin);
+
+        // Verificar
+        Assert.Equal(2, ordenes.Count);
+    }
+
+    [Fact]
+    [Trait("Requisito", "RF-NEG-04")]
+    public async Task EnviarOrden_DeOtroEstandar_DevuelveNoEncontradoYSigueEnBorrador()
+    {
+        // Preparar
+        var ana = await _bd.CrearUsuarioAsync("ana@negocio.com");
+        var luis = await _bd.CrearUsuarioAsync("luis@negocio.com");
+        var deLuis = await Ordenes().CrearAsync(luis, "Proveedor de Luis");
+
+        // Actuar
+        var resultado = await Ordenes().EnviarAsync(ana, deLuis.Valor!.Id);
+
+        // Verificar
+        Assert.Equal(TipoError.NoEncontrado, resultado.TipoError);
+        Assert.Equal(EstadoOrdenCompra.Borrador, await EstadoDeAsync(deLuis.Valor.Id));
+    }
+
+    [Fact]
+    [Trait("Requisito", "RF-NEG-05")]
+    public async Task CancelarOrden_DeOtroEstandar_DevuelveNoEncontradoYSigueEnBorrador()
+    {
+        // Preparar
+        var ana = await _bd.CrearUsuarioAsync("ana@negocio.com");
+        var luis = await _bd.CrearUsuarioAsync("luis@negocio.com");
+        var deLuis = await Ordenes().CrearAsync(luis, "Proveedor de Luis");
+
+        // Actuar
+        var resultado = await Ordenes().CancelarAsync(ana, deLuis.Valor!.Id);
+
+        // Verificar
+        Assert.Equal(TipoError.NoEncontrado, resultado.TipoError);
+        Assert.Equal(EstadoOrdenCompra.Borrador, await EstadoDeAsync(deLuis.Valor.Id));
+    }
+
+    [Fact]
+    [Trait("Requisito", "RF-NEG-02")]
+    public async Task ConsultarOrden_QueNoExiste_DevuelveNoEncontrado()
+    {
+        // Preparar
+        var admin = await _bd.CrearUsuarioAsync("admin@negocio.com", rol: Rol.Administrador);
+
+        // Actuar
+        var resultado = await Ordenes().ConsultarAsync(admin, 999);
+
+        // Verificar
+        Assert.Equal(TipoError.NoEncontrado, resultado.TipoError);
     }
 }
