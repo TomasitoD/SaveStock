@@ -114,6 +114,29 @@ public class VentasTests : IClassFixture<SaveStockFactory>
 
     [Fact]
     [Trait("Requisito", "RF-NEG-20")]
+    public async Task UnPrecioEnviadoEnLaPeticion_SeIgnoraYSeUsaElDelCatalogo()
+    {
+        // Preparar
+        var producto = await CrearProductoAsync(stock: 5);
+        using var admin = await ClienteAsync(Rol.Administrador);
+
+        // Actuar: ni siquiera un Administrador fija el precio al vender.
+        var respuesta = await admin.PostAsJsonAsync("/api/ventas", new
+        {
+            precioDop = 1m,
+            totalDop = 1m,
+            lineas = new[] { new { productoId = producto.Id, cantidad = 1, precioUnitarioDop = 1m, precioDop = 1m } },
+        });
+
+        // Verificar
+        Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
+        var venta = (await respuesta.Content.ReadFromJsonAsync<VentaLeida>())!;
+        Assert.Equal(250m, Assert.Single(venta.Lineas).PrecioUnitarioDop);
+        Assert.Equal(250m, venta.TotalDop);
+    }
+
+    [Fact]
+    [Trait("Requisito", "RF-NEG-20")]
     public async Task VentaConCuerpoInvalido_Responde400()
     {
         // Preparar
