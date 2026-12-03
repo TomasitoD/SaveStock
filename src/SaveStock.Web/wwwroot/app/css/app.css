@@ -1913,6 +1913,28 @@ a.kpi:hover {
     overflow-wrap: anywhere;
 }
 
+/* #121 */
+/* Cantidades por producto en los formularios de nueva orden y de recepción. */
+.lineas-pedido {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 12px;
+}
+
+.lista-proveedores {
+    display: grid;
+    gap: 16px;
+}
+
+.cabecera-proveedor {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
 /* #122 */
 .entrada-cantidad {
     width: 5rem;

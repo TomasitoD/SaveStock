@@ -249,9 +249,9 @@ public class ServicioOrdenesCompra
     /// cualquiera. Si se recibe, se avisa a quien creó la orden (RF-NOT-03).
     ///
     /// RF-NEG-18 y RF-NEG-19: en <paramref name="recibidas"/> se indica lo que realmente llegó de cada
-    /// producto (entre 0 y lo pedido); un producto que no se indica llegó completo. En el mismo
-    /// SaveChanges que el cambio de estado se guarda lo recibido por línea, se suma al stock y se
-    /// calcula el monto a pagar. Si llegó menos, la orden igual queda Recibida y la diferencia queda
+    /// producto (entre 0 y lo pedido); un producto que no se indica llegó completo. En la misma
+    /// transacción que el cambio de estado se guarda lo recibido por línea, se suma al stock (con un
+    /// UPDATE atómico, como las ventas) y se calcula el monto a pagar. Si llegó menos, la orden igual queda Recibida y la diferencia queda
     /// en la línea (pedido contra recibido).
     /// </summary>
     public async Task<Resultado<OrdenDeCompraRespuesta>> RecibirAsync(Usuario usuario, int idOrden, IReadOnlyList<LineaRecibida>? recibidas = null)
@@ -279,19 +279,24 @@ public class ServicioOrdenesCompra
             return Resultado<OrdenDeCompraRespuesta>.Error(cantidades.TipoError, cantidades.Mensaje);
         }
 
+        // Una transacción explícita junta la suma al stock y el cambio de estado: o se guardan los dos o
+        // ninguno. Si el token de concurrencia de Estado rechaza el cambio (409), se deshace también el stock.
+        await using var transaccion = await _db.Database.BeginTransactionAsync();
+
         var recibida = await CambiarEstadoAsync(usuario, orden, EstadoOrdenCompra.Recibida, async () =>
         {
             foreach (var linea in orden.Lineas)
             {
-                linea.CantidadRecibida = cantidades.Valor![linea.ProductoId];
+                var cantidadRecibida = cantidades.Valor![linea.ProductoId];
+                linea.CantidadRecibida = cantidadRecibida;
 
-                // El stock se suma a través del producto que EF está siguiendo, así el cambio se guarda
-                // junto con el de la orden. Si el producto ya no está en el catálogo, no hay stock que sumar.
-                var producto = await _db.Productos.FindAsync(linea.ProductoId);
-                if (producto is not null)
-                {
-                    producto.Stock += linea.CantidadRecibida.Value;
-                }
+                // El stock se suma en la base con un UPDATE atómico (Stock = Stock + n), igual que las
+                // ventas lo restan. Así no se usa un valor leído antes: si una venta descontó stock entre
+                // la lectura y el guardado, no se pierde ese descuento. Si el producto ya no está en el
+                // catálogo, el UPDATE no afecta ninguna fila.
+                await _db.Productos
+                    .Where(p => p.Id == linea.ProductoId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(p => p.Stock, p => p.Stock + cantidadRecibida));
             }
 
             if (orden.Lineas.Count > 0)
@@ -301,8 +306,11 @@ public class ServicioOrdenesCompra
         });
         if (!recibida.Exito)
         {
+            await transaccion.RollbackAsync();
             return recibida;
         }
+
+        await transaccion.CommitAsync();
 
         // RF-NOT-03: el cambio de estado ya quedó guardado en la base del inventario; ahora se avisa
         // a quien creó la orden. La notificación vive en la base del Core, que el inventario usa a

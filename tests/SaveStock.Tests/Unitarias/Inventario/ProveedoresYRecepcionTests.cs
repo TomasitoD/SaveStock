@@ -8,6 +8,7 @@ using SaveStock.Inventario.Datos;
 using SaveStock.Inventario.OrdenesDeCompra;
 using SaveStock.Inventario.Productos;
 using SaveStock.Inventario.Proveedores;
+using SaveStock.Inventario.Ventas;
 using SaveStock.Tests.Apoyo;
 
 namespace SaveStock.Tests.Unitarias.Inventario;
@@ -52,13 +53,16 @@ public sealed class ProveedoresYRecepcionTests : IDisposable
 
     private ServicioProductos Productos() => new(CrearInventario(), _reloj);
 
-    private ServicioOrdenesCompra Ordenes()
+    private ServicioOrdenesCompra Ordenes() => OrdenesCon(CrearInventario());
+
+    /// <summary>El servicio de órdenes sobre un contexto dado (una petición que ya leyó datos antes).</summary>
+    private ServicioOrdenesCompra OrdenesCon(InventarioDbContext inventario)
     {
         var core = _bd.CrearContexto();
         _contextos.Add(core);
         var notificaciones = NotificacionesDePrueba.Crear(core, _reloj);
         var gestionPermisos = new ServicioGestionPermisos(core, _reloj, notificaciones, new ServicioAuditoria(core, _reloj));
-        return new ServicioOrdenesCompra(CrearInventario(), gestionPermisos, _reloj, new TasaDeCambioFalsa(), notificaciones);
+        return new ServicioOrdenesCompra(inventario, gestionPermisos, _reloj, new TasaDeCambioFalsa(), notificaciones);
     }
 
     private async Task<int> StockDeAsync(int idProducto) => (await Productos().ConsultarAsync(idProducto)).Valor!.Stock;
@@ -257,6 +261,52 @@ public sealed class ProveedoresYRecepcionTests : IDisposable
         // Verificar
         Assert.Equal(200m, recibida.Valor!.MontoRecibidoDop);
         Assert.Equal(14, await StockDeAsync(arroz));
+    }
+
+    [Fact]
+    [Trait("Requisito", "RF-NEG-18")]
+    public async Task RecibirDespuesDeUnaVentaConcurrente_ConservaLosDosEfectos()
+    {
+        // Preparar: la petición de recibir ya leyó el producto (stock 10) cuando una venta descuenta 2.
+        var admin = await _bd.CrearUsuarioAsync("admin@example.com", rol: Rol.Administrador);
+        var (proveedor, arroz, _) = await PrepararCatalogoAsync();
+        var id = (await Ordenes().CrearConLineasAsync(admin, proveedor, [new LineaPedida(arroz, 10)])).Valor!.Id;
+        await Ordenes().EnviarAsync(admin, id);
+
+        var inventarioDeLaRecepcion = CrearInventario();
+        await inventarioDeLaRecepcion.Productos.FindAsync(arroz);
+        var venta = await new ServicioVentas(CrearInventario(), _reloj)
+            .RegistrarAsync(admin, new DatosVenta(null, [new DatosLineaVenta(arroz, 2)]));
+
+        // Actuar
+        var recibida = await OrdenesCon(inventarioDeLaRecepcion).RecibirAsync(admin, id);
+
+        // Verificar: 10 − 2 de la venta + 10 recibidos = 18. Con un valor leído antes quedaría en 20.
+        Assert.True(venta.Exito);
+        Assert.True(recibida.Exito);
+        Assert.Equal(18, await StockDeAsync(arroz));
+    }
+
+    [Fact]
+    [Trait("Requisito", "RF-NEG-18")]
+    public async Task RecibirDosVecesALaVez_ElSegundoResponde409YNoSumaStock()
+    {
+        // Preparar: dos peticiones leen la orden Enviada antes de que cualquiera la reciba.
+        var admin = await _bd.CrearUsuarioAsync("admin@example.com", rol: Rol.Administrador);
+        var (proveedor, arroz, _) = await PrepararCatalogoAsync();
+        var id = (await Ordenes().CrearConLineasAsync(admin, proveedor, [new LineaPedida(arroz, 10)])).Valor!.Id;
+        await Ordenes().EnviarAsync(admin, id);
+        var segunda = CrearInventario();
+        await segunda.OrdenesDeCompra.Include(o => o.Lineas).FirstAsync(o => o.Id == id);
+
+        // Actuar
+        var primera = await Ordenes().RecibirAsync(admin, id);
+        var repetida = await OrdenesCon(segunda).RecibirAsync(admin, id);
+
+        // Verificar: la transacción deshace la suma al stock del intento rechazado.
+        Assert.True(primera.Exito);
+        Assert.Equal(TipoError.Conflicto, repetida.TipoError);
+        Assert.Equal(20, await StockDeAsync(arroz));
     }
 
     [Theory]

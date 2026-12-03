@@ -22,15 +22,15 @@ public class InventarioDbContext : DbContext
 
     public DbSet<Producto> Productos => Set<Producto>();
 
-    public DbSet<OrdenVenta> OrdenesVenta => Set<OrdenVenta>();
-
-    public DbSet<LineaVenta> LineasVenta => Set<LineaVenta>();
-
     public DbSet<Proveedor> Proveedores => Set<Proveedor>();
 
     public DbSet<ProductoDeProveedor> ProductosDeProveedor => Set<ProductoDeProveedor>();
 
     public DbSet<LineaOrdenCompra> LineasOrdenCompra => Set<LineaOrdenCompra>();
+
+    public DbSet<OrdenVenta> OrdenesVenta => Set<OrdenVenta>();
+
+    public DbSet<LineaVenta> LineasVenta => Set<LineaVenta>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
