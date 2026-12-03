@@ -246,6 +246,26 @@ public sealed class ProveedoresYRecepcionTests : IDisposable
 
     [Fact]
     [Trait("Requisito", "RF-NEG-19")]
+    public async Task TotalEnDolares_DeUnaOrdenRecibida_ConvierteLoPagadoYNoLoPedido()
+    {
+        // Preparar: pedido 10 × 50 + 2 × 120 = 740; llegan 6 de arroz → a pagar 540. Tasa falsa: 60.
+        var admin = await _bd.CrearUsuarioAsync("admin@example.com", rol: Rol.Administrador);
+        var (proveedor, arroz, aceite) = await PrepararCatalogoAsync();
+        var id = (await Ordenes().CrearConLineasAsync(admin, proveedor, [new LineaPedida(arroz, 10), new LineaPedida(aceite, 2)])).Valor!.Id;
+        await Ordenes().EnviarAsync(admin, id);
+        await Ordenes().RecibirAsync(admin, id, [new LineaRecibida(arroz, 6)]);
+
+        // Actuar
+        var total = await Ordenes().TotalEnDolaresAsync(admin, id);
+
+        // Verificar: 540 / 60 = 9.00
+        Assert.True(total.Exito);
+        Assert.Equal(540m, total.Valor!.MontoDop);
+        Assert.Equal(9m, total.Valor.MontoUsd);
+    }
+
+    [Fact]
+    [Trait("Requisito", "RF-NEG-19")]
     [Trait("Requisito", "RF-NEG-18")]
     public async Task RecibirSinCuerpo_RecibeTodoLoPedido()
     {
