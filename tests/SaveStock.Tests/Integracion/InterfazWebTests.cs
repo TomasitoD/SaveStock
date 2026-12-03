@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace SaveStock.Tests.Integracion;
@@ -59,5 +60,19 @@ public class InterfazWebTests : IClassFixture<SaveStockFactory>
         // Verificar
         Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
         Assert.DoesNotContain("/app/js/app.js", await respuesta.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task La_hoja_de_estilos_tiene_todas_sus_llaves_cerradas()
+    {
+        // Preparar: una regla cortada deja una llave abierta y el navegador descarta todo lo que sigue (#115).
+        var cliente = NuevoCliente();
+
+        // Actuar
+        var css = await cliente.GetStringAsync("/app/css/app.css");
+
+        // Verificar: sin los comentarios, cada { tiene su }.
+        var sinComentarios = Regex.Replace(css, @"/\*.*?\*/", string.Empty, RegexOptions.Singleline);
+        Assert.Equal(sinComentarios.Count(c => c == '{'), sinComentarios.Count(c => c == '}'));
     }
 }
