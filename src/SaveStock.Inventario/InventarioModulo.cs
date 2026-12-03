@@ -6,6 +6,7 @@ using SaveStock.Inventario.OrdenesDeCompra;
 using SaveStock.Inventario.Productos;
 using SaveStock.Inventario.Reportes;
 using SaveStock.Inventario.TasaDeCambio;
+using SaveStock.Inventario.Ventas;
 
 namespace SaveStock.Inventario;
 
@@ -38,6 +39,9 @@ public static class InventarioModulo
 
         // Reportes (#72)
         services.AddScoped<ServicioReportesInventario>();
+
+        // Órdenes de venta (#122)
+        services.AddScoped<ServicioVentas>();
 
         // La máquina de estados (OrdenesDeCompra/MaquinaEstadosOrdenCompra) es una clase estática,
         // como Permisos en el Core: no hace falta registrarla.

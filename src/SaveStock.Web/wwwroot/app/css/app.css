@@ -1912,3 +1912,13 @@ a.kpi:hover {
     color: var(--peligro);
     overflow-wrap: anywhere;
 }
+
+/* #122 */
+.entrada-cantidad {
+    width: 5rem;
+}
+
+.total-venta {
+    margin-top: 0.75rem;
+    text-align: right;
+}
