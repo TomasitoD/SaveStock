@@ -33,7 +33,9 @@ public class MaquinaEstadosOrdenCompraTests
     [Trait("Requisito", "RF-NEG-03")]
     public void OrdenNueva_NaceEnBorrador()
     {
-        // Preparar y actuar
+        // Preparar: no hace falta nada; la orden no existe todavía.
+
+        // Actuar
         var orden = new OrdenDeCompra();
 
         // Verificar

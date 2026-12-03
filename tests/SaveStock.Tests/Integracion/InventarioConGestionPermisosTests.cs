@@ -73,14 +73,15 @@ public sealed class InventarioConGestionPermisosTests : IDisposable
         var idOrden = await CrearOrdenEnviadaAsync(estandar);
         var solicitud = await GestionPermisos().CrearSolicitudAsync(estandar, nameof(PermisoSolicitable.RecibirOrdenesDeCompra));
 
-        // Actuar y verificar: con la solicitud sin aprobar, se rechaza y el estado no cambia.
+        // Actuar: intenta recibir con la solicitud sin aprobar, un Administrador la aprueba y lo intenta otra vez.
         var antes = await Ordenes().RecibirAsync(estandar, idOrden);
-        Assert.Equal(TipoError.Prohibido, antes.TipoError);
-        Assert.Equal(EstadoOrdenCompra.Enviada, await EstadoDeAsync(idOrden));
-
-        // Actuar y verificar: cuando un Administrador aprueba, la misma operación se permite.
+        var estadoAntes = await EstadoDeAsync(idOrden);
         await GestionPermisos().AprobarAsync(admin, solicitud.Valor!.Id);
         var despues = await Ordenes().RecibirAsync(estandar, idOrden);
+
+        // Verificar: antes de aprobar se rechaza y el estado no cambia; después, la misma operación se permite.
+        Assert.Equal(TipoError.Prohibido, antes.TipoError);
+        Assert.Equal(EstadoOrdenCompra.Enviada, estadoAntes);
         Assert.True(despues.Exito);
         Assert.Equal(EstadoOrdenCompra.Recibida, await EstadoDeAsync(idOrden));
     }
