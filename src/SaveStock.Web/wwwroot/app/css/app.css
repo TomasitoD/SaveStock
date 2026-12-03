@@ -1322,97 +1322,6 @@ a.kpi:hover {
     }
 }
 
-/* ---------- #101: notificaciones, reportes y administración ---------- */
-
-/* Lista de notificaciones. Las que no se han leído llevan la franja amarilla del menú activo. */
-.lista-avisos {
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-    list-style: none;
-    border: 1px solid var(--linea);
-    border-radius: var(--radio);
-    background: var(--papel);
-    box-shadow: var(--sombra);
-}
-
-.aviso {
-    position: relative;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px 20px;
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--linea-suave);
-}
-
-.aviso:last-child {
-    border-bottom: none;
-}
-
-.aviso-texto {
-    display: flex;
-    flex: 1 1 320px;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
-}
-
-.aviso-texto p {
-    color: var(--tinta-suave);
-    overflow-wrap: anywhere;
-}
-
-.aviso-sin-leer {
-    background: #fffcf2;
-}
-
-.aviso-sin-leer::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: 4px;
-    background: var(--seguridad);
-}
-
-.aviso-sin-leer .aviso-texto p {
-    color: var(--tinta);
-}
-
-/* Interruptor de preferencia (casilla + texto) dentro de una tarjeta. */
-.preferencia {
-    padding: 16px 20px;
-}
-
-.preferencia-control {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    cursor: pointer;
-}
-
-.preferencia-control input {
-    margin-top: 2px;
-}
-
-.preferencia-control span {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.preferencia-control small {
-    color: var(--tinta-suave);
-}
-
-/* Barra horizontal para comparar cantidades dentro de una tabla (reportes). */
-.barra-dato {
-    position: relative;
-    min-width: 120px;
-    height: 10px;
 /* ---------- 16. Módulo de negocio: inicio, productos, órdenes y documentos ---------- */
 
 .kpi-detalle {
@@ -1495,113 +1404,6 @@ a.kpi:hover {
     background: var(--neutra-fondo);
 }
 
-.barra-dato span {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    border-radius: inherit;
-    background: var(--pizarra);
-}
-
-.barra-dato-exito span {
-    background: var(--exito);
-}
-
-.barra-dato-aviso span {
-    background: var(--seguridad);
-}
-
-.barra-dato-peligro span {
-    background: var(--peligro);
-}
-
-.barra-dato-info span {
-    background: var(--info);
-}
-
-/* Sección con título y su contenido (tabla, filtros) dentro de una vista. */
-.seccion {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-}
-
-.seccion-cabecera {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
-}
-
-/* Celda con dos líneas: dato principal y detalle en gris (por ejemplo, nombre y correo). */
-.celda-doble {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.celda-doble small {
-    font-size: 0.82rem;
-    color: var(--tinta-suave);
-}
-
-/* Cambio de un registro de auditoría: campo, valor anterior y valor nuevo. */
-.cambios {
-    display: grid;
-    grid-template-columns: max-content auto;
-    gap: 4px 10px;
-    margin: 0;
-    font-size: 0.85rem;
-}
-
-.cambios dt {
-    padding-top: 2px;
-    font-family: var(--fuente-datos);
-    font-size: 0.72rem;
-    color: var(--tinta-suave);
-}
-
-.cambios dd {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    margin: 0;
-}
-
-.cambios del,
-.cambios ins {
-    padding: 0 6px;
-    border-radius: 4px;
-    font-family: var(--fuente-datos);
-    text-decoration: none;
-    overflow-wrap: anywhere;
-}
-
-.cambios del {
-    color: var(--peligro);
-    background: var(--peligro-fondo);
-}
-
-.cambios ins {
-    color: var(--exito);
-    background: var(--exito-fondo);
-}
-
-.cambios svg {
-    width: 14px;
-    height: 14px;
-    color: var(--tinta-suave);
-}
-
-/* Texto de error dentro de una tabla (último error de un correo). */
-.texto-error {
-    max-width: 36ch;
-    font-size: 0.85rem;
-    color: var(--peligro);
-    overflow-wrap: anywhere;
 .leyenda {
     display: flex;
     flex-wrap: wrap;
@@ -1867,4 +1669,209 @@ a.kpi:hover {
     .celda-principal small {
         max-width: 28ch;
     }
+}
+
+/* ---------- #101: notificaciones, reportes y administración ---------- */
+
+/* Lista de notificaciones. Las que no se han leído llevan la franja amarilla del menú activo. */
+.lista-avisos {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    list-style: none;
+    border: 1px solid var(--linea);
+    border-radius: var(--radio);
+    background: var(--papel);
+    box-shadow: var(--sombra);
+}
+
+.aviso {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px 20px;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--linea-suave);
+}
+
+.aviso:last-child {
+    border-bottom: none;
+}
+
+.aviso-texto {
+    display: flex;
+    flex: 1 1 320px;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.aviso-texto p {
+    color: var(--tinta-suave);
+    overflow-wrap: anywhere;
+}
+
+.aviso-sin-leer {
+    background: #fffcf2;
+}
+
+.aviso-sin-leer::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 4px;
+    background: var(--seguridad);
+}
+
+.aviso-sin-leer .aviso-texto p {
+    color: var(--tinta);
+}
+
+/* Interruptor de preferencia (casilla + texto) dentro de una tarjeta. */
+.preferencia {
+    padding: 16px 20px;
+}
+
+.preferencia-control {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    cursor: pointer;
+}
+
+.preferencia-control input {
+    margin-top: 2px;
+}
+
+.preferencia-control span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.preferencia-control small {
+    color: var(--tinta-suave);
+}
+
+/* Barra horizontal para comparar cantidades dentro de una tabla (reportes). */
+.barra-dato {
+    position: relative;
+    min-width: 120px;
+    height: 10px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--neutra-fondo);
+}
+
+.barra-dato span {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    border-radius: inherit;
+    background: var(--pizarra);
+}
+
+.barra-dato-exito span {
+    background: var(--exito);
+}
+
+.barra-dato-aviso span {
+    background: var(--seguridad);
+}
+
+.barra-dato-peligro span {
+    background: var(--peligro);
+}
+
+.barra-dato-info span {
+    background: var(--info);
+}
+
+/* Sección con título y su contenido (tabla, filtros) dentro de una vista. */
+.seccion {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.seccion-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+/* Celda con dos líneas: dato principal y detalle en gris (por ejemplo, nombre y correo). */
+.celda-doble {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.celda-doble small {
+    font-size: 0.82rem;
+    color: var(--tinta-suave);
+}
+
+/* Cambio de un registro de auditoría: campo, valor anterior y valor nuevo. */
+.cambios {
+    display: grid;
+    grid-template-columns: max-content auto;
+    gap: 4px 10px;
+    margin: 0;
+    font-size: 0.85rem;
+}
+
+.cambios dt {
+    padding-top: 2px;
+    font-family: var(--fuente-datos);
+    font-size: 0.72rem;
+    color: var(--tinta-suave);
+}
+
+.cambios dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+}
+
+.cambios del,
+.cambios ins {
+    padding: 0 6px;
+    border-radius: 4px;
+    font-family: var(--fuente-datos);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.cambios del {
+    color: var(--peligro);
+    background: var(--peligro-fondo);
+}
+
+.cambios ins {
+    color: var(--exito);
+    background: var(--exito-fondo);
+}
+
+.cambios svg {
+    width: 14px;
+    height: 14px;
+    color: var(--tinta-suave);
+}
+
+/* Texto de error dentro de una tabla (último error de un correo). */
+.texto-error {
+    max-width: 36ch;
+    font-size: 0.85rem;
+    color: var(--peligro);
+    overflow-wrap: anywhere;
 }
