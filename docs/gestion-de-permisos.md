@@ -1,9 +1,36 @@
 # Gestión de permisos
 
-Un usuario Estándar puede pedir un permiso que su rol no le da. En esta versión el único permiso que
-se puede pedir es **`VerListadoUsuarios`**, que habilita la operación `ListarUsuarios`
-(`GET /api/admin/usuarios`), que por rol es solo de Administrador. Un Administrador aprueba o rechaza
+Un usuario Estándar puede pedir un permiso que su rol no le da. Un Administrador aprueba o rechaza
 la solicitud, y al aprobarla el sistema aplica el permiso sin ningún paso manual.
+
+## Permisos que se pueden pedir
+
+El catálogo está en `src/SaveStock.Core/GestionPermisos/PermisoSolicitable.cs`, y qué operación habilita
+cada uno, en `Permisos.OperacionesPorPermiso`.
+
+| Permiso | Operación que habilita | Sin el permiso |
+|---|---|---|
+| **`VerListadoUsuarios`** | `ListarUsuarios` (`GET /api/admin/usuarios`) | Solo el Administrador, por rol. |
+| **`RecibirOrdenesDeCompra`** | `RecibirOrdenDeCompra` (`POST /api/ordenes/{id}/recibir`) | Solo el Administrador. |
+
+### Cómo usa el inventario `RecibirOrdenesDeCompra`
+
+El inventario es un módulo aparte que usa el Core (RD-03): no tiene su propio sistema de permisos, sino
+que le pregunta a Gestión de permisos. `ServicioOrdenesCompra.RecibirAsync` sigue estos pasos:
+
+1. El filtro web solo exige sesión (`RecibirOrdenDeCompra` es de nivel `Autenticado`).
+2. Si quien recibe es **Administrador**, puede recibir cualquier orden: no necesita el permiso.
+3. Si es **Estándar**, el servicio consulta `ServicioGestionPermisos.ListarPermisosOtorgadosAsync`. Si
+   `RecibirOrdenesDeCompra` no está otorgado (la solicitud no existe, está `Pendiente` o fue
+   `Rechazada`), responde `403` con `Necesitas el permiso RecibirOrdenesDeCompra aprobado para recibir órdenes.`
+   y no lee la orden.
+4. Con el permiso, un Estándar **solo recibe sus propias órdenes**: la orden de otro usuario responde
+   `404` (`No existe una orden de compra con ese id.`), igual que al consultarla, enviarla o cancelarla,
+   así no se revela que existe.
+5. La máquina de estados de la orden decide si el cambio a `Recibida` es válido (solo desde `Enviada`).
+
+El permiso es de quien lo pidió: que otro usuario lo tenga no le sirve a nadie más. En cuanto el
+Administrador aprueba la solicitud (pasa a `Aplicada`), la siguiente petición de recibir ya se permite.
 
 ## Estados
 
@@ -38,6 +65,7 @@ transacción): la respuesta de aprobar ya trae el estado `Aplicada`.
 | Entidades `SolicitudPermiso` y `PermisoOtorgado` | `src/SaveStock.Core/GestionPermisos/` |
 | Crear, listar, aprobar y rechazar, y la regla RF-GP-07 | `src/SaveStock.Core/GestionPermisos/ServicioGestionPermisos.cs` |
 | Qué operación habilita cada permiso | `Permisos.OperacionesPorPermiso` en `src/SaveStock.Core/ControlAcceso/Autorizacion/Permisos.cs` |
+| Uso de `RecibirOrdenesDeCompra` al recibir una orden | `RecibirAsync` en `src/SaveStock.Inventario/OrdenesDeCompra/ServicioOrdenesCompra.cs` |
 | La decisión de autorización (rol o permiso otorgado) | `src/SaveStock.Core/ControlAcceso/Autorizacion/Autorizador.cs` |
 | Endpoints | `src/SaveStock.Web/Endpoints/GestionPermisosEndpoints.cs` |
 
@@ -48,7 +76,7 @@ comparte estados, tabla ni código con ella.
 
 | Método y ruta | Quién | Respuesta |
 |---|---|---|
-| `POST /api/permisos/solicitudes` `{"permiso":"VerListadoUsuarios"}` | Cualquier usuario con sesión | `201` con la solicitud en `Pendiente` |
+| `POST /api/permisos/solicitudes` `{"permiso":"VerListadoUsuarios"}` o `{"permiso":"RecibirOrdenesDeCompra"}` | Cualquier usuario con sesión | `201` con la solicitud en `Pendiente` |
 | `GET /api/permisos/solicitudes/mias` | Cualquier usuario con sesión | `200` con solo sus propias solicitudes |
 | `GET /api/permisos/solicitudes/pendientes` | Administrador | `200` con las pendientes de todos |
 | `POST /api/permisos/solicitudes/{id}/aprobar` | Administrador | `200` con la solicitud en `Aplicada` |
@@ -56,7 +84,7 @@ comparte estados, tabla ni código con ella.
 
 | Error | Código | Mensaje |
 |---|---|---|
-| Permiso que no está en el catálogo | `400` | `El permiso solicitado no existe. Permisos válidos: VerListadoUsuarios.` |
+| Permiso que no está en el catálogo | `400` | `El permiso solicitado no existe. Permisos válidos: VerListadoUsuarios, RecibirOrdenesDeCompra.` |
 | JSON mal formado | `400` | `La solicitud no es válida.` |
 | Rechazo sin motivo | `400` | `El rechazo necesita un motivo escrito.` |
 | Resolver la propia solicitud | `403` | `No puedes resolver tu propia solicitud.` |
