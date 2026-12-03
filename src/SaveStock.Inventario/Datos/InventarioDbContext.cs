@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SaveStock.Core.Datos;
 using SaveStock.Inventario.OrdenesDeCompra;
+using SaveStock.Inventario.Productos;
 
 namespace SaveStock.Inventario.Datos;
 
@@ -16,6 +17,8 @@ public class InventarioDbContext : DbContext
     }
 
     public DbSet<OrdenDeCompra> OrdenesDeCompra => Set<OrdenDeCompra>();
+
+    public DbSet<Producto> Productos => Set<Producto>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -35,6 +38,19 @@ public class InventarioDbContext : DbContext
 
             // CreadaPorUsuarioId apunta a un usuario de otra base: es un número simple, sin clave foránea.
             orden.Property(o => o.CreadaPorUsuarioId).IsRequired();
+        });
+
+        // Catálogo de productos (#99)
+        modelBuilder.Entity<Producto>(producto =>
+        {
+            producto.Property(p => p.Nombre).HasMaxLength(Producto.LargoMaximoNombre).IsRequired();
+            producto.Property(p => p.Descripcion).HasMaxLength(Producto.LargoMaximoDescripcion);
+
+            // NOCASE hace que SQLite compare el SKU sin distinguir mayúsculas, así el índice único
+            // también rechaza "arr-01" si ya existe "ARR-01". El servicio lo revisa antes y responde 409;
+            // el índice es la última defensa de la base.
+            producto.Property(p => p.Sku).HasMaxLength(Producto.LargoMaximoSku).IsRequired().UseCollation("NOCASE");
+            producto.HasIndex(p => p.Sku).IsUnique();
         });
     }
 }

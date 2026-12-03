@@ -35,6 +35,14 @@ public static class Permisos
         [Operacion.CancelarOrdenDeCompra] = NivelAcceso.Autenticado,
         [Operacion.ConsultarTotalEnDolares] = NivelAcceso.Autenticado,
 
+        // Catálogo de productos (#99): cualquier usuario con sesión lo consulta (RF-NEG-10);
+        // solo un Administrador crea, edita o elimina productos (RF-NEG-11 a RF-NEG-13).
+        [Operacion.ListarProductos] = NivelAcceso.Autenticado,
+        [Operacion.ConsultarProducto] = NivelAcceso.Autenticado,
+        [Operacion.CrearProducto] = NivelAcceso.Administrador,
+        [Operacion.EditarProducto] = NivelAcceso.Administrador,
+        [Operacion.EliminarProducto] = NivelAcceso.Administrador,
+
         // Documentos: exigen sesión; que sea el dueño o un Administrador lo verifica ServicioDocumentos (RF-DOC-03).
         [Operacion.SubirDocumento] = NivelAcceso.Autenticado,
         [Operacion.ListarDocumentos] = NivelAcceso.Autenticado,
