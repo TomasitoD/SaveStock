@@ -207,7 +207,8 @@ public class ServicioOrdenesCompra
     }
 
     /// <summary>
-    /// Convierte el monto en pesos de la orden a dólares con la tasa de ExchangeRate-API.
+    /// Convierte el monto en pesos de la orden a dólares con la tasa de ExchangeRate-API. Si la orden ya
+    /// se recibió, se convierte lo que se paga (el monto recibido, RF-NEG-19); si no, lo pedido.
     /// Solo lee la orden: si la API falla, devuelve su rechazo (RD-07, RD-08) y la orden no cambia.
     /// </summary>
     public async Task<Resultado<TotalEnDolaresRespuesta>> TotalEnDolaresAsync(Usuario usuario, int idOrden)
@@ -225,9 +226,10 @@ public class ServicioOrdenesCompra
         }
 
         var pesosPorDolar = tasa.Valor!.PesosPorDolar;
-        var montoUsd = Math.Round(orden.MontoDop / pesosPorDolar, 2);
+        var montoDop = orden.MontoRecibidoDop ?? orden.MontoDop;
+        var montoUsd = Math.Round(montoDop / pesosPorDolar, 2);
         return Resultado<TotalEnDolaresRespuesta>.Ok(
-            new TotalEnDolaresRespuesta(orden.Id, orden.MontoDop, pesosPorDolar, montoUsd, tasa.Valor.FechaActualizacion));
+            new TotalEnDolaresRespuesta(orden.Id, montoDop, pesosPorDolar, montoUsd, tasa.Valor.FechaActualizacion));
     }
 
     public async Task<Resultado<OrdenDeCompraRespuesta>> EnviarAsync(Usuario usuario, int idOrden)
