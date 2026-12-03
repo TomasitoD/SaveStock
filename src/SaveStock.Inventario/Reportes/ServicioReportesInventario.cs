@@ -170,29 +170,11 @@ public class ServicioReportesInventario
     {
         var lineasRecibidasEnRango = _db.LineasOrdenCompra.AsNoTracking()
             .Join(OrdenesRecibidas(rango), linea => linea.OrdenDeCompraId, orden => orden.Id, (linea, orden) => new { orden.Proveedor, linea });
-        var lineasRecibidasSiempre = _db.LineasOrdenCompra.AsNoTracking()
-            .Join(OrdenesRecibidas(RangoFechas.Todo), linea => linea.OrdenDeCompraId, orden => orden.Id, (linea, orden) => linea);
-
-        // Cada consulta agrupa en la base (GROUP BY producto) y devuelve una fila por producto.
-        var comprasEnRango = await lineasRecibidasEnRango
-            .GroupBy(x => x.linea.ProductoId)
-            .Select(grupo => new
-            {
-                ProductoId = grupo.Key,
-                Unidades = grupo.Sum(x => x.linea.CantidadRecibida ?? 0),
-                Costo = grupo.Sum(x => (x.linea.CantidadRecibida ?? 0) * x.linea.CostoUnitarioDop),
-            })
-            .ToDictionaryAsync(c => c.ProductoId);
-
-        var comprasSiempre = await lineasRecibidasSiempre
-            .GroupBy(linea => linea.ProductoId)
-            .Select(grupo => new
-            {
-                ProductoId = grupo.Key,
-                Unidades = grupo.Sum(l => l.CantidadRecibida ?? 0),
-                Costo = grupo.Sum(l => (l.CantidadRecibida ?? 0) * l.CostoUnitarioDop),
-            })
-            .ToDictionaryAsync(c => c.ProductoId);
+        // Las mismas cuentas para el período y para todo el historial (el promedio histórico se usa
+        // cuando un producto no se compró en el período).
+        var comprasEnRango = await ComprasPorProductoAsync(lineasRecibidasEnRango.Select(x => x.linea));
+        var comprasSiempre = await ComprasPorProductoAsync(_db.LineasOrdenCompra.AsNoTracking()
+            .Join(OrdenesRecibidas(RangoFechas.Todo), linea => linea.OrdenDeCompraId, orden => orden.Id, (linea, orden) => linea));
 
         // Pares (producto, proveedor) sin repetir (SELECT DISTINCT); se juntan con coma más abajo.
         var proveedores = (await lineasRecibidasEnRango
@@ -268,6 +250,22 @@ public class ServicioReportesInventario
 
         return new ReporteGeneral(filas, totales);
     }
+
+    /// <summary>Lo comprado de un producto: unidades recibidas y su costo (recibido × costo copiado en la línea).</summary>
+    private sealed record CompraDeProducto(int ProductoId, int Unidades, decimal Costo);
+
+    /// <summary>
+    /// Agrupa en la base (GROUP BY producto) las líneas recibidas y suma unidades y costo. Una sola
+    /// consulta que el reporte general usa para el período y para el historial completo.
+    /// </summary>
+    private static Task<Dictionary<int, CompraDeProducto>> ComprasPorProductoAsync(IQueryable<LineaOrdenCompra> lineas) =>
+        lineas
+            .GroupBy(linea => linea.ProductoId)
+            .Select(grupo => new CompraDeProducto(
+                grupo.Key,
+                grupo.Sum(l => l.CantidadRecibida ?? 0),
+                grupo.Sum(l => (l.CantidadRecibida ?? 0) * l.CostoUnitarioDop)))
+            .ToDictionaryAsync(c => c.ProductoId);
 
     /// <summary>Órdenes Recibidas cuya fecha de recepción (FechaActualizacion) cae en el rango.</summary>
     private IQueryable<OrdenDeCompra> OrdenesRecibidas(RangoFechas rango)
