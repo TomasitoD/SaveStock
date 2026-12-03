@@ -37,7 +37,7 @@ export async function mostrar(contenedor, parametros) {
 
     const zonaSolicitudes = el('div', { class: 'seccion' }, cargando());
     const zonaCompras = el('div', { class: 'seccion' }, cargando());
-    contenedor.append(
+    const zonaReportes = el('div', { class: 'vista' },
         el('section', { class: 'seccion' },
             el('div', { class: 'seccion-cabecera' },
                 el('h2', {}, 'Solicitudes de permiso por estado'),
@@ -48,12 +48,23 @@ export async function mostrar(contenedor, parametros) {
                 el('h2', {}, 'Compras por proveedor'),
                 el('p', { class: 'texto-suave' }, 'Órdenes no canceladas, según su fecha de creación, de mayor a menor total.')),
             zonaCompras));
+    contenedor.append(zonaReportes);
 
-    // Se piden los dos a la vez; cada uno se muestra en cuanto llega.
-    await Promise.all([
-        api('GET', `/api/reportes/solicitudes-permiso${sufijo}`).then(r => mostrarSolicitudes(zonaSolicitudes, r)),
-        api('GET', `/api/reportes/compras-por-proveedor${sufijo}`).then(r => mostrarCompras(zonaCompras, r)),
+    // Se piden los dos a la vez.
+    const [solicitudes, compras] = await Promise.all([
+        api('GET', `/api/reportes/solicitudes-permiso${sufijo}`),
+        api('GET', `/api/reportes/compras-por-proveedor${sufijo}`),
     ]);
+
+    // Si los dos fallan por lo mismo (por ejemplo, "desde" es posterior a "hasta"), el mensaje se
+    // muestra una sola vez en lugar de repetirlo en cada reporte.
+    if (!solicitudes.ok && !compras.ok && solicitudes.mensaje === compras.mensaje) {
+        zonaReportes.replaceChildren(alerta(solicitudes.mensaje));
+        return;
+    }
+
+    mostrarSolicitudes(zonaSolicitudes, solicitudes);
+    mostrarCompras(zonaCompras, compras);
 }
 
 function formularioFechas(desde, hasta) {
