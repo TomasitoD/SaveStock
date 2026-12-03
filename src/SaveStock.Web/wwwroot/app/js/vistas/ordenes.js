@@ -333,10 +333,11 @@ function tarjetaTotalUsd(orden) {
         cuerpo.replaceChildren(cargando('Consultando la tasa del día…'));
         const respuesta = await api('GET', `/api/ordenes/${orden.id}/total-usd`);
         if (!respuesta.ok) {
-            cuerpo.replaceChildren(
+            // .formulario separa el aviso del botón con el mismo espacio que el resto de los formularios.
+            cuerpo.replaceChildren(el('div', { class: 'formulario' },
                 alerta(respuesta.mensaje, respuesta.estado === 503 ? 'info' : 'error'),
                 el('div', { class: 'acciones-formulario' },
-                    el('button', { class: 'boton boton-secundario boton-pequeno', type: 'button', onclick: consultar }, 'Reintentar')));
+                    el('button', { class: 'boton boton-secundario boton-pequeno', type: 'button', onclick: consultar }, 'Reintentar'))));
             return;
         }
         const total = respuesta.datos;

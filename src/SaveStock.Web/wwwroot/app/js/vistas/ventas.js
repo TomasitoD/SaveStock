@@ -35,7 +35,8 @@ async function mostrarCajaYLista(contenedor) {
     const zonaCarrito = el('div');
     const zonaMensaje = el('div');
     const inputCliente = el('input', { name: 'cliente', maxlength: 100, autocomplete: 'off' });
-    const botonConfirmar = el('button', { class: 'boton boton-primario', type: 'button', onclick: confirmarVenta }, 'Confirmar venta');
+    const botonConfirmar = el('button', { class: 'boton boton-primario boton-ancho', type: 'button', onclick: confirmarVenta }, 'Confirmar venta');
+    const totalVenta = el('strong', { class: 'mono' });
     const buscador = el('input', {
         type: 'search', placeholder: 'Buscar por nombre o SKU', 'aria-label': 'Buscar producto',
         oninput: alDejarDeEscribir(() => cargarCatalogo(buscador.value)),
@@ -45,16 +46,19 @@ async function mostrarCajaYLista(contenedor) {
     contenedor.append(
         cabecera('Ventas', 'Vende productos del catálogo: el stock se descuenta al confirmar.'),
         el('div', { class: 'rejilla-dos' },
-            el('section', { class: 'tarjeta' },
+            el('section', { class: 'tarjeta tarjeta-columna' },
                 el('h2', {}, 'Productos'),
                 buscador,
                 zonaCatalogo),
-            el('section', { class: 'tarjeta' },
+            // Ticket de la venta: productos elegidos, total siempre visible y el cierre (cliente + confirmar).
+            el('section', { class: 'tarjeta tarjeta-columna' },
                 el('h2', {}, 'Nueva venta'),
                 zonaMensaje,
                 zonaCarrito,
-                campo('Cliente (opcional)', inputCliente),
-                el('div', { class: 'acciones' }, botonConfirmar))),
+                el('p', { class: 'total-venta' }, el('span', {}, 'Total'), totalVenta),
+                el('div', { class: 'formulario' },
+                    campo('Cliente (opcional)', inputCliente, 'Aparece en el historial de ventas.'),
+                    botonConfirmar))),
         el('section', { class: 'tarjeta' }, el('h2', {}, 'Ventas registradas'), zonaLista));
 
     pintarCarrito();
@@ -96,12 +100,13 @@ async function mostrarCajaYLista(contenedor) {
 
     function pintarCarrito() {
         const lineas = [...carrito.values()];
+        const total = lineas.reduce((suma, l) => suma + l.producto.precioDop * l.cantidad, 0);
+        totalVenta.textContent = formatearDop(total);
         botonConfirmar.disabled = lineas.length === 0;
         if (lineas.length === 0) {
-            zonaCarrito.replaceChildren(el('p', { class: 'texto-suave' }, 'Agrega productos desde la lista.'));
+            zonaCarrito.replaceChildren(el('p', { class: 'carrito-vacio' }, 'Agrega productos desde la lista de Productos.'));
             return;
         }
-        const total = lineas.reduce((suma, l) => suma + l.producto.precioDop * l.cantidad, 0);
         zonaCarrito.replaceChildren(
             tabla([
                 { titulo: 'Producto', valor: l => l.producto.nombre },
@@ -126,8 +131,7 @@ async function mostrarCajaYLista(contenedor) {
                         onclick: () => { carrito.delete(l.producto.id); pintarCarrito(); },
                     }, icono('eliminar')),
                 },
-            ], lineas),
-            el('p', { class: 'total-venta' }, 'Total: ', el('strong', { class: 'mono' }, formatearDop(total))));
+            ], lineas));
     }
 
     async function confirmarVenta() {

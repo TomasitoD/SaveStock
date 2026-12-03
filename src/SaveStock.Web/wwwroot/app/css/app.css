@@ -29,7 +29,7 @@
     --lateral-tenue: #8c9893;    /* rótulos del menú (5.7:1 sobre la pizarra) */
     --concreto: #eff1ed;         /* fondo de la aplicación */
     --papel: #ffffff;            /* tarjetas, tablas, formularios */
-    --papel-tenue: var(--papel-tenue);      /* encabezados de tabla y filas al pasar el mouse */
+    --papel-tenue: #f6f7f4;      /* encabezados de tabla y filas al pasar el mouse */
     --linea: #dce0da;            /* bordes */
     --linea-suave: #eceee9;
     --linea-fuerte: #b8bfb6;     /* bordes al pasar el mouse */
@@ -1940,9 +1940,54 @@ a.kpi:hover {
     width: 5rem;
 }
 
+/* Tarjeta en columna con el mismo ritmo de 16px entre bloques que usan los formularios: la usan los
+   paneles Productos y Nueva venta de Ventas, así los dos se ven iguales. */
+.tarjeta-columna {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.tarjeta-columna > h2 {
+    margin-bottom: 0;
+}
+
+/* La zona de mensajes solo ocupa lugar cuando muestra uno (si no, sumaría un hueco de 16px). */
+.tarjeta-columna > div:empty {
+    display: none;
+}
+
+/* Carrito vacío: la misma caja que la tabla del panel Productos, punteada porque aún no tiene nada. */
+.carrito-vacio {
+    margin: 0;
+    padding: 22px 16px;
+    border: 1px dashed var(--linea-fuerte);
+    border-radius: var(--radio);
+    background: var(--papel-tenue);
+    color: var(--tinta-suave);
+    text-align: center;
+}
+
+/* Total del ticket de venta, sobre una línea punteada (el corte del ticket). */
 .total-venta {
-    margin-top: 0.75rem;
-    text-align: right;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin: 0;
+    padding-top: 14px;
+    border-top: 1px dashed var(--linea-fuerte);
+}
+
+.total-venta > span {
+    font-family: var(--fuente-datos);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--tinta-suave);
+}
+
+.total-venta > strong {
+    font-size: 1.6rem;
 }
 
 /* #123 */
