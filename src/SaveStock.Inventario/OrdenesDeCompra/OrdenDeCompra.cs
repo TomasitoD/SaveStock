@@ -13,8 +13,26 @@ public class OrdenDeCompra
     /// <summary>Nombre del proveedor al que se le hace el pedido. Obligatorio, hasta 200 caracteres.</summary>
     public string Proveedor { get; set; } = string.Empty;
 
-    /// <summary>Monto total de la orden en pesos dominicanos (DOP). Opcional al crear (0) y nunca negativo.</summary>
+    /// <summary>
+    /// Monto total de la orden en pesos dominicanos (DOP). Si la orden tiene líneas es la suma de
+    /// cantidad solicitada por costo (RF-NEG-17); en el formato anterior (legado) se escribía a mano.
+    /// </summary>
     public decimal MontoDop { get; set; }
+
+    /// <summary>
+    /// Proveedor del catálogo (#121). En ese caso <see cref="Proveedor"/> guarda una copia de su nombre,
+    /// así los reportes por proveedor siguen funcionando. Es null en las órdenes del formato anterior.
+    /// </summary>
+    public int? ProveedorId { get; set; }
+
+    /// <summary>Productos pedidos (RF-NEG-17). Vacía en las órdenes del formato anterior.</summary>
+    public List<LineaOrdenCompra> Lineas { get; set; } = new();
+
+    /// <summary>
+    /// Lo que se paga por lo que realmente llegó: suma de cantidad recibida por costo (RF-NEG-19).
+    /// Es null hasta que una orden con líneas se recibe.
+    /// </summary>
+    public decimal? MontoRecibidoDop { get; set; }
 
     /// <summary>
     /// Estado actual. Toda orden nace en Borrador. El setter es interno para que fuera del

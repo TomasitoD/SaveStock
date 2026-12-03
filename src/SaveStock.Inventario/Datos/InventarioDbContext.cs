@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using SaveStock.Core.Datos;
 using SaveStock.Inventario.OrdenesDeCompra;
 using SaveStock.Inventario.Productos;
+using SaveStock.Inventario.Proveedores;
 using SaveStock.Inventario.Ventas;
 
 namespace SaveStock.Inventario.Datos;
@@ -25,6 +26,12 @@ public class InventarioDbContext : DbContext
 
     public DbSet<LineaVenta> LineasVenta => Set<LineaVenta>();
 
+    public DbSet<Proveedor> Proveedores => Set<Proveedor>();
+
+    public DbSet<ProductoDeProveedor> ProductosDeProveedor => Set<ProductoDeProveedor>();
+
+    public DbSet<LineaOrdenCompra> LineasOrdenCompra => Set<LineaOrdenCompra>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         // Igual que en el Core: las fechas se guardan en UTC y al leerlas se marcan como UTC (RD-11).
@@ -46,6 +53,38 @@ public class InventarioDbContext : DbContext
 
             // CreadaPorUsuarioId apunta a un usuario de otra base: es un número simple, sin clave foránea.
             orden.Property(o => o.CreadaPorUsuarioId).IsRequired();
+
+            // Proveedores y recepción real (#121): las líneas se borran con su orden.
+            orden.HasMany(o => o.Lineas).WithOne().HasForeignKey(l => l.OrdenDeCompraId).OnDelete(DeleteBehavior.Cascade);
+            orden.HasIndex(o => o.ProveedorId);
+        });
+
+        modelBuilder.Entity<LineaOrdenCompra>(linea =>
+        {
+            linea.Property(l => l.NombreProducto).HasMaxLength(Producto.LargoMaximoNombre).IsRequired();
+
+            // ProductoId no es clave foránea: la línea guarda una copia del nombre y del costo, así
+            // la orden se sigue leyendo aunque el producto se elimine del catálogo después.
+            linea.HasIndex(l => l.ProductoId);
+        });
+
+        // Proveedores (#121). Igual que el SKU, el nombre es único sin distinguir mayúsculas.
+        modelBuilder.Entity<Proveedor>(proveedor =>
+        {
+            proveedor.Property(p => p.Nombre).HasMaxLength(Proveedor.LargoMaximoNombre).IsRequired().UseCollation("NOCASE");
+            proveedor.HasIndex(p => p.Nombre).IsUnique();
+            proveedor.Property(p => p.Contacto).HasMaxLength(Proveedor.LargoMaximoContacto);
+
+            // Al eliminar el proveedor se borran también los productos que ofrecía.
+            proveedor.HasMany(p => p.Productos).WithOne().HasForeignKey(o => o.ProveedorId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ProductoDeProveedor>(oferta =>
+        {
+            oferta.HasIndex(o => new { o.ProveedorId, o.ProductoId }).IsUnique();
+
+            // Si se elimina un producto del catálogo, ningún proveedor lo sigue ofreciendo.
+            oferta.HasOne<Producto>().WithMany().HasForeignKey(o => o.ProductoId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // Catálogo de productos (#99)

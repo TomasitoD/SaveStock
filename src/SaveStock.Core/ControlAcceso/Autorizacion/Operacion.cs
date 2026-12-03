@@ -55,6 +55,16 @@ public enum Operacion
     EditarProducto,
     EliminarProducto,
 
+    // Proveedores (#121)
+    ListarProveedores,
+    ConsultarProveedor,
+    CrearProveedor,
+    EditarProveedor,
+    EliminarProveedor,
+    GuardarProductoDeProveedor,
+    QuitarProductoDeProveedor,
+    ConsultarOpcionesProveedores,
+
     // Documentos (#52)
     SubirDocumento,
     ListarDocumentos,

@@ -44,6 +44,17 @@ public static class Permisos
         [Operacion.EditarProducto] = NivelAcceso.Administrador,
         [Operacion.EliminarProducto] = NivelAcceso.Administrador,
 
+        // Proveedores (#121): sus datos y costos son solo del Administrador (RF-NEG-15, RF-NEG-16).
+        // Las opciones sin costos las usa cualquier usuario con sesión al crear una orden (RF-NEG-17).
+        [Operacion.ListarProveedores] = NivelAcceso.Administrador,
+        [Operacion.ConsultarProveedor] = NivelAcceso.Administrador,
+        [Operacion.CrearProveedor] = NivelAcceso.Administrador,
+        [Operacion.EditarProveedor] = NivelAcceso.Administrador,
+        [Operacion.EliminarProveedor] = NivelAcceso.Administrador,
+        [Operacion.GuardarProductoDeProveedor] = NivelAcceso.Administrador,
+        [Operacion.QuitarProductoDeProveedor] = NivelAcceso.Administrador,
+        [Operacion.ConsultarOpcionesProveedores] = NivelAcceso.Autenticado,
+
         // Documentos: exigen sesión; que sea el dueño o un Administrador lo verifica ServicioDocumentos (RF-DOC-03).
         [Operacion.SubirDocumento] = NivelAcceso.Autenticado,
         [Operacion.ListarDocumentos] = NivelAcceso.Autenticado,

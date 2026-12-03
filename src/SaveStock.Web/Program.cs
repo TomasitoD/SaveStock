@@ -74,6 +74,9 @@ app.MapAuditoriaEndpoints();
 app.MapProductosEndpoints();
 app.MapVentasEndpoints();
 
+// Proveedores con sus costos (#121)
+app.MapProveedoresEndpoints();
+
 app.Run();
 
 /// <summary>Visible para las pruebas de integración (WebApplicationFactory&lt;Program&gt;).</summary>
