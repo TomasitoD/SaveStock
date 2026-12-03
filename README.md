@@ -1692,6 +1692,10 @@ Con el permiso, un Estándar solo recibe **sus propias** órdenes: si Tito tuvie
 intentara recibir la orden de Sofía, recibiría `404` (como al consultarla). El Administrador recibe
 cualquier orden sin pedir el permiso.
 
+Si dos peticiones cambian el estado de la misma orden a la vez (por ejemplo, una la recibe y otra la
+cancela), gana la primera que guarda y la otra responde `{"mensaje":"La orden cambió mientras se procesaba la operación. Consúltala e inténtalo de nuevo."} -> 409`
+sin cambiar nada (RD-04).
+
 **9.7 Persistencia (RD-09).** Reinicia la web y consulta la orden: sigue en Recibida.
 
 ```bash

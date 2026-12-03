@@ -30,6 +30,7 @@ public class ServicioOrdenesCompra
 {
     public const string MensajeOrdenNoExiste = "No existe una orden de compra con ese id.";
     public const string MensajeMontoNegativo = "El monto no puede ser negativo.";
+    public const string MensajeOrdenCambio = "La orden cambió mientras se procesaba la operación. Consúltala e inténtalo de nuevo.";
     public const string MensajeNecesitaPermiso = "Necesitas el permiso RecibirOrdenesDeCompra aprobado para recibir órdenes.";
 
     // Notificaciones (#70)
@@ -194,7 +195,17 @@ public class ServicioOrdenesCompra
             return Resultado<OrdenDeCompraRespuesta>.Error(cambio.TipoError, cambio.Mensaje);
         }
 
-        await _db.SaveChangesAsync();
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Otra petición cambió el estado de esta orden después de que la leímos (RD-04).
+            // El UPDATE no afectó ninguna fila, así que en la base gana el primer cambio y este no se aplica.
+            return Resultado<OrdenDeCompraRespuesta>.Error(TipoError.Conflicto, MensajeOrdenCambio);
+        }
+
         return Resultado<OrdenDeCompraRespuesta>.Ok(ARespuesta(orden));
     }
 

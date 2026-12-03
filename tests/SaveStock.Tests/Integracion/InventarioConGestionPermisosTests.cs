@@ -44,8 +44,11 @@ public sealed class InventarioConGestionPermisosTests : IDisposable
         return new(contexto, _reloj, NotificacionesDePrueba.Crear(contexto, _reloj), new ServicioAuditoria(contexto, _reloj));
     }
 
-    private ServicioOrdenesCompra Ordenes() =>
-        new(CrearInventario(), GestionPermisos(), _reloj, _tasa, NotificacionesDePrueba.Crear(_bd.CrearContexto(), _reloj));
+    private ServicioOrdenesCompra Ordenes() => OrdenesCon(CrearInventario());
+
+    /// <summary>El servicio de órdenes sobre un contexto dado, para simular una petición que ya leyó la orden.</summary>
+    private ServicioOrdenesCompra OrdenesCon(InventarioDbContext inventario) =>
+        new(inventario, GestionPermisos(), _reloj, _tasa, NotificacionesDePrueba.Crear(_bd.CrearContexto(), _reloj));
 
     private async Task<int> CrearOrdenEnviadaAsync(Usuario usuario)
     {
@@ -331,5 +334,29 @@ public sealed class InventarioConGestionPermisosTests : IDisposable
         // Verificar
         Assert.Equal(TipoError.Prohibido, resultado.TipoError);
         Assert.Equal(EstadoOrdenCompra.Enviada, await EstadoDeAsync(idOrden));
+    }
+
+    // #62
+    [Fact]
+    [Trait("Requisito", "RD-04")]
+    public async Task CambiarEstado_SiOtraPeticionLoCambioDespuesDeLeerla_DevuelveConflictoYGanaElPrimero()
+    {
+        // Preparar: la primera petición ya leyó la orden Enviada (queda en su contexto) y, antes de que
+        // guarde, otra petición con su propio contexto la cancela.
+        var luis = await _bd.CrearUsuarioAsync("luis@negocio.com");
+        var admin = await _bd.CrearUsuarioAsync("admin@negocio.com", rol: Rol.Administrador);
+        var idOrden = await CrearOrdenEnviadaAsync(luis);
+        using var contextoPrimera = CrearInventario();
+        await contextoPrimera.OrdenesDeCompra.FindAsync(idOrden);
+        var cancelada = await Ordenes().CancelarAsync(admin, idOrden);
+
+        // Actuar: la primera petición intenta recibir con el estado que leyó (Enviada).
+        var resultado = await OrdenesCon(contextoPrimera).RecibirAsync(admin, idOrden);
+
+        // Verificar
+        Assert.True(cancelada.Exito);
+        Assert.Equal(TipoError.Conflicto, resultado.TipoError);
+        Assert.Equal(ServicioOrdenesCompra.MensajeOrdenCambio, resultado.Mensaje);
+        Assert.Equal(EstadoOrdenCompra.Cancelada, await EstadoDeAsync(idOrden));
     }
 }
