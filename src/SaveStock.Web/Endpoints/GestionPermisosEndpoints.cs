@@ -35,6 +35,14 @@ public static class GestionPermisosEndpoints
                 Results.Ok(await servicio.ListarPendientesAsync()))
             .RequiereOperacion(Operacion.ConsultarSolicitudesPendientes);
 
+        // Historial completo para el Administrador (RF-GP-08) y catálogo de permisos (RF-GP-09).
+        app.MapGet("/api/permisos/solicitudes", async (ServicioGestionPermisos servicio) =>
+                Results.Ok(await servicio.ListarTodasAsync()))
+            .RequiereOperacion(Operacion.ConsultarTodasLasSolicitudesPermiso);
+
+        app.MapGet("/api/permisos/catalogo", () => Results.Ok(ServicioGestionPermisos.ListarCatalogo()))
+            .RequiereOperacion(Operacion.ConsultarCatalogoPermisos);
+
         app.MapPost("/api/permisos/solicitudes/{id:int}/aprobar", async (int id, HttpContext http, ServicioGestionPermisos servicio) =>
                 Responder(await servicio.AprobarAsync(http.ObtenerUsuarioActual(), id)))
             .RequiereOperacion(Operacion.AprobarSolicitudPermiso);
