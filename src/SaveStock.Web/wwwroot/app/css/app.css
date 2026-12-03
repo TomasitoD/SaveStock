@@ -1,0 +1,1323 @@
+/*
+ * SaveStock — sistema de diseño de la interfaz web (/app).
+ *
+ * Idea visual: el mundo de un almacén. Fondo gris concreto, barra lateral color pizarra,
+ * amarillo de seguridad (el de las marcas del piso de un almacén) como único color de acción
+ * y etiquetas de estante: las tarjetas de datos (.kpi) llevan un agujero perforado como
+ * las etiquetas que cuelgan de los estantes.
+ *
+ * Tipografías: Big Shoulders Display (títulos, condensada como la rotulación industrial),
+ * Instrument Sans (texto) e IBM Plex Mono (cifras, códigos y etiquetas pequeñas).
+ *
+ * Índice:
+ *   1. Variables          6. Botones             11. Pestañas
+ *   2. Base               7. Formularios         12. Estado vacío y carga
+ *   3. Estructura         8. Tarjetas y KPI      13. Modal y avisos (toast)
+ *   4. Barra lateral      9. Tablas              14. Pantallas de acceso
+ *   5. Barra superior    10. Insignias           15. Pantallas pequeñas y movimiento
+ */
+
+/* ---------- 1. Variables ---------- */
+:root {
+    /* Paleta */
+    --pizarra: #17231f;          /* barra lateral y texto principal */
+    --pizarra-clara: #22332d;    /* hover sobre la pizarra */
+    --concreto: #edefea;         /* fondo de la aplicación */
+    --papel: #ffffff;            /* tarjetas, tablas, formularios */
+    --linea: #d9ddd5;            /* bordes */
+    --linea-suave: #e8ebe5;
+    --tinta: #17231f;
+    --tinta-suave: #5b6660;
+    --seguridad: #f4b400;        /* amarillo de seguridad: acción principal */
+    --seguridad-oscuro: #d69e00;
+    --exito: #23774f;
+    --exito-fondo: #e3f2ea;
+    --aviso: #7a5a00;
+    --aviso-fondo: #fff3cc;
+    --peligro: #b83e1a;
+    --peligro-fondo: #fbe6df;
+    --info: #2b62c4;
+    --info-fondo: #e4ecfa;
+    --neutra: #4f5a55;
+    --neutra-fondo: #e9ece7;
+
+    /* Tipografía */
+    --fuente-titulo: "Big Shoulders Display", "Arial Narrow", "Roboto Condensed", sans-serif;
+    --fuente-texto: "Instrument Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --fuente-datos: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+    /* Medidas */
+    --radio: 10px;
+    --radio-pequeno: 6px;
+    --ancho-lateral: 248px;
+    --alto-superior: 64px;
+    --sombra: 0 1px 2px rgb(23 35 31 / 6%), 0 4px 16px rgb(23 35 31 / 6%);
+    --sombra-alta: 0 12px 40px rgb(23 35 31 / 22%);
+    --foco: 0 0 0 3px rgb(43 98 196 / 45%);
+}
+
+/* ---------- 2. Base ---------- */
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html {
+    font-size: 15px;
+}
+
+body {
+    margin: 0;
+    font-family: var(--fuente-texto);
+    line-height: 1.5;
+    color: var(--tinta);
+    background: var(--concreto);
+    -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 {
+    margin: 0;
+    line-height: 1.1;
+}
+
+h2 {
+    font-family: var(--fuente-titulo);
+    font-size: 1.45rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+}
+
+h3 {
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+p {
+    margin: 0;
+}
+
+a {
+    color: var(--info);
+}
+
+a:hover {
+    color: var(--pizarra);
+}
+
+:focus-visible {
+    outline: none;
+    box-shadow: var(--foco);
+}
+
+[hidden] {
+    display: none !important;
+}
+
+.texto-suave {
+    color: var(--tinta-suave);
+}
+
+.mono {
+    font-family: var(--fuente-datos);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Solo para lectores de pantalla. */
+.solo-lector {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+/* Etiqueta pequeña en mayúsculas (grupos del menú, nombres de columnas, rótulos). */
+.rotulo {
+    font-family: var(--fuente-datos);
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--tinta-suave);
+}
+
+/* ---------- 3. Estructura ---------- */
+.aplicacion {
+    display: grid;
+    grid-template-columns: var(--ancho-lateral) 1fr;
+    min-height: 100vh;
+}
+
+.zona-principal {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.contenido {
+    flex: 1;
+    width: 100%;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 28px 32px 56px;
+}
+
+/* El router le pasa el foco al cambiar de vista (para lectores de pantalla); no hace falta verlo. */
+.contenido:focus,
+.contenido:focus-visible {
+    outline: none;
+    box-shadow: none;
+}
+
+.vista {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    animation: aparecer 180ms ease-out;
+}
+
+/* Fila de título de la página con sus acciones a la derecha. */
+.pagina-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--linea);
+}
+
+.pagina-cabecera h1 {
+    font-family: var(--fuente-titulo);
+    font-size: 2.4rem;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+}
+
+.pagina-cabecera p {
+    margin-top: 6px;
+    color: var(--tinta-suave);
+}
+
+.acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* ---------- 4. Barra lateral ---------- */
+.barra-lateral {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    padding: 22px 14px 16px;
+    overflow-y: auto;
+    color: #c9d2cd;
+    background: var(--pizarra);
+}
+
+.marca {
+    display: block;
+    padding: 0 10px 22px;
+    color: #fff;
+    text-decoration: none;
+}
+
+.marca:hover {
+    color: #fff;
+}
+
+.marca-nombre {
+    display: block;
+    font-family: var(--fuente-titulo);
+    font-size: 1.9rem;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.marca-nombre span {
+    color: var(--seguridad);
+}
+
+/* Código de barras generado a partir del texto (ver codigoDeBarras en ui.js). */
+.codigo-barras {
+    display: block;
+    width: 100%;
+    height: 22px;
+    margin-top: 10px;
+    color: currentcolor;
+    opacity: 0.55;
+}
+
+.navegacion {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.navegacion-grupo {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.navegacion-grupo .rotulo {
+    padding: 0 10px 6px;
+    color: #7f8c86;
+}
+
+.enlace-menu {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+    border-radius: var(--radio-pequeno);
+    color: #c9d2cd;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background 120ms, color 120ms;
+}
+
+.enlace-menu svg {
+    flex: none;
+    width: 19px;
+    height: 19px;
+}
+
+.enlace-menu:hover {
+    color: #fff;
+    background: var(--pizarra-clara);
+}
+
+/* Sección actual: marca amarilla a la izquierda, como la franja de un pasillo. */
+.enlace-menu.activo {
+    color: #fff;
+    background: var(--pizarra-clara);
+}
+
+.enlace-menu.activo::before {
+    content: "";
+    position: absolute;
+    left: -14px;
+    top: 6px;
+    bottom: 6px;
+    width: 4px;
+    border-radius: 0 3px 3px 0;
+    background: var(--seguridad);
+}
+
+.enlace-menu.activo svg {
+    color: var(--seguridad);
+}
+
+.barra-pie {
+    margin-top: auto;
+    padding: 16px 10px 0;
+    border-top: 1px solid rgb(255 255 255 / 8%);
+    font-size: 0.85rem;
+}
+
+.barra-pie a {
+    color: #93a19a;
+    text-decoration: none;
+}
+
+.barra-pie a:hover {
+    color: #fff;
+}
+
+/* ---------- 5. Barra superior ---------- */
+.barra-superior {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: var(--alto-superior);
+    padding: 0 32px;
+    border-bottom: 1px solid var(--linea);
+    background: rgb(237 239 234 / 88%);
+    backdrop-filter: blur(8px);
+}
+
+.ruta-actual {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ruta-actual strong {
+    color: var(--tinta);
+    font-weight: 500;
+}
+
+.boton-icono {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radio-pequeno);
+    color: var(--tinta);
+    background: transparent;
+    cursor: pointer;
+}
+
+.boton-icono svg {
+    width: 20px;
+    height: 20px;
+}
+
+.boton-icono:hover {
+    border-color: var(--linea);
+    background: var(--papel);
+}
+
+.boton-menu {
+    display: none;
+}
+
+/* Número de notificaciones sin leer sobre la campana. */
+.contador {
+    position: absolute;
+    top: 3px;
+    right: 2px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border: 2px solid var(--concreto);
+    border-radius: 9px;
+    font-family: var(--fuente-datos);
+    font-size: 0.65rem;
+    font-weight: 500;
+    line-height: 14px;
+    color: var(--pizarra);
+    background: var(--seguridad);
+}
+
+.usuario-actual {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 6px 4px 4px;
+    border-radius: 999px;
+    color: inherit;
+    text-decoration: none;
+}
+
+.usuario-actual:hover {
+    color: inherit;
+    background: var(--papel);
+}
+
+.avatar {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    font-family: var(--fuente-datos);
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--seguridad);
+    background: var(--pizarra);
+}
+
+.usuario-datos {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+}
+
+.usuario-datos strong {
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.separador-vertical {
+    width: 1px;
+    height: 28px;
+    background: var(--linea);
+}
+
+/* ---------- 6. Botones ---------- */
+.boton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 16px;
+    border: 1px solid var(--linea);
+    border-radius: var(--radio-pequeno);
+    font: inherit;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--tinta);
+    background: var(--papel);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 120ms, border-color 120ms, transform 80ms;
+}
+
+.boton svg {
+    width: 17px;
+    height: 17px;
+}
+
+.boton:hover {
+    color: var(--tinta);
+    border-color: #b9c0b6;
+}
+
+.boton:active {
+    transform: translateY(1px);
+}
+
+.boton:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.boton-primario {
+    border-color: var(--seguridad);
+    color: var(--pizarra);
+    background: var(--seguridad);
+}
+
+.boton-primario:hover {
+    border-color: var(--seguridad-oscuro);
+    background: var(--seguridad-oscuro);
+}
+
+.boton-secundario {
+    background: var(--papel);
+}
+
+.boton-peligro {
+    border-color: var(--peligro);
+    color: #fff;
+    background: var(--peligro);
+}
+
+.boton-peligro:hover {
+    border-color: #9a3213;
+    color: #fff;
+    background: #9a3213;
+}
+
+.boton-pequeno {
+    min-height: 32px;
+    padding: 0 11px;
+    font-size: 0.85rem;
+}
+
+.boton-enlace {
+    min-height: auto;
+    padding: 0;
+    border: none;
+    font-weight: 500;
+    color: var(--info);
+    background: none;
+}
+
+.boton-enlace:hover {
+    color: var(--pizarra);
+    text-decoration: underline;
+}
+
+.boton-ancho {
+    width: 100%;
+}
+
+/* Botón mientras espera la respuesta del servidor (ver mientras() en ui.js). */
+.boton[aria-busy="true"]::after {
+    content: "";
+    width: 14px;
+    height: 14px;
+    border: 2px solid currentcolor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: girar 700ms linear infinite;
+}
+
+/* ---------- 7. Formularios ---------- */
+.formulario {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.campo {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.campo > span:first-child {
+    font-size: 0.86rem;
+    font-weight: 600;
+}
+
+.campo small {
+    color: var(--tinta-suave);
+    font-size: 0.8rem;
+}
+
+.fila-campos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.fila-campos > .campo {
+    min-width: 180px;
+}
+
+input,
+select,
+textarea {
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 1px solid var(--linea);
+    border-radius: var(--radio-pequeno);
+    font: inherit;
+    color: var(--tinta);
+    background: var(--papel);
+    transition: border-color 120ms, box-shadow 120ms;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+    width: 18px;
+    min-height: 18px;
+    accent-color: var(--pizarra);
+}
+
+textarea {
+    min-height: 96px;
+    resize: vertical;
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+    border-color: #b9c0b6;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    border-color: var(--info);
+    outline: none;
+    box-shadow: var(--foco);
+}
+
+.acciones-formulario {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding-top: 4px;
+}
+
+/* Mensaje dentro de un formulario (por ejemplo, credenciales incorrectas). */
+.alerta {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 11px 14px;
+    border: 1px solid;
+    border-radius: var(--radio-pequeno);
+    font-size: 0.92rem;
+}
+
+.alerta svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+}
+
+.alerta-error {
+    border-color: #efc2b4;
+    color: #7f2a10;
+    background: var(--peligro-fondo);
+}
+
+.alerta-exito {
+    border-color: #b8dcc8;
+    color: #17543a;
+    background: var(--exito-fondo);
+}
+
+.alerta-info {
+    border-color: #bcd0f2;
+    color: #1d4690;
+    background: var(--info-fondo);
+}
+
+/* Barra de filtros sobre una tabla. */
+.filtros {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 1px solid var(--linea);
+    border-radius: var(--radio);
+    background: var(--papel);
+}
+
+.filtros .campo {
+    flex: 0 1 220px;
+}
+
+.filtros .campo > span:first-child {
+    font-size: 0.78rem;
+    color: var(--tinta-suave);
+}
+
+/* ---------- 8. Tarjetas y KPI ---------- */
+.tarjeta {
+    padding: 22px;
+    border: 1px solid var(--linea);
+    border-radius: var(--radio);
+    background: var(--papel);
+    box-shadow: var(--sombra);
+}
+
+.tarjeta > h2,
+.tarjeta > h3 {
+    margin-bottom: 14px;
+}
+
+.rejilla {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 16px;
+}
+
+/* Etiqueta de estante: agujero perforado arriba a la derecha y cifra en monoespaciada. */
+.kpi {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 18px 20px 16px;
+    border: 1px solid var(--linea);
+    border-radius: var(--radio);
+    color: inherit;
+    background: var(--papel);
+    box-shadow: var(--sombra);
+    text-decoration: none;
+}
+
+.kpi::after {
+    content: "";
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 12px;
+    height: 12px;
+    border: 1px solid var(--linea);
+    border-radius: 50%;
+    background: var(--concreto);
+    box-shadow: inset 0 1px 2px rgb(23 35 31 / 18%);
+}
+
+a.kpi:hover {
+    color: inherit;
+    border-color: #b9c0b6;
+}
+
+.kpi-etiqueta {
+    font-family: var(--fuente-datos);
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--tinta-suave);
+}
+
+.kpi-valor {
+    font-family: var(--fuente-titulo);
+    font-size: 2.6rem;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Variante que marca algo que pide atención (por ejemplo, stock bajo). */
+.kpi-alerta {
+    border-left: 4px solid var(--seguridad);
+}
+
+/* ---------- 9. Tablas ---------- */
+.tabla-contenedor {
+    overflow-x: auto;
+    border: 1px solid var(--linea);
+    border-radius: var(--radio);
+    background: var(--papel);
+    box-shadow: var(--sombra);
+}
+
+.tabla {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.93rem;
+}
+
+.tabla th {
+    padding: 11px 16px;
+    border-bottom: 1px solid var(--linea);
+    font-family: var(--fuente-datos);
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--tinta-suave);
+    background: #f6f7f4;
+}
+
+.tabla td {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--linea-suave);
+    vertical-align: middle;
+}
+
+.tabla tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.tabla tbody tr:hover td {
+    background: #fafbf8;
+}
+
+/* Columnas de números: alineadas a la derecha y con cifras del mismo ancho. */
+.tabla .numero {
+    font-family: var(--fuente-datos);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.tabla .acciones {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+}
+
+/* ---------- 10. Insignias ---------- */
+.insignia {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    color: var(--neutra);
+    background: var(--neutra-fondo);
+}
+
+.insignia::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentcolor;
+}
+
+.insignia-exito {
+    color: var(--exito);
+    background: var(--exito-fondo);
+}
+
+.insignia-aviso {
+    color: var(--aviso);
+    background: var(--aviso-fondo);
+}
+
+.insignia-peligro {
+    color: var(--peligro);
+    background: var(--peligro-fondo);
+}
+
+.insignia-info {
+    color: var(--info);
+    background: var(--info-fondo);
+}
+
+.insignia-neutra {
+    color: var(--neutra);
+    background: var(--neutra-fondo);
+}
+
+/* ---------- 11. Pestañas ---------- */
+.pestanas {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    box-shadow: inset 0 -1px 0 var(--linea); /* línea inferior; la pestaña activa se dibuja encima */
+}
+
+.pestanas button,
+.pestanas a {
+    position: relative;
+    padding: 10px 14px;
+    border: none;
+    font: inherit;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--tinta-suave);
+    background: none;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.pestanas button:hover,
+.pestanas a:hover {
+    color: var(--tinta);
+}
+
+.pestanas .activa,
+.pestanas [aria-selected="true"] {
+    color: var(--tinta);
+}
+
+.pestanas .activa::after,
+.pestanas [aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 0;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: var(--seguridad);
+}
+
+/* ---------- 12. Estado vacío y carga ---------- */
+.vacio {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 48px 24px;
+    border: 1.5px dashed #c7cdc3;
+    border-radius: var(--radio);
+    text-align: center;
+    color: var(--tinta-suave);
+    background: rgb(255 255 255 / 45%);
+}
+
+.vacio svg {
+    width: 34px;
+    height: 34px;
+    color: #9aa59f;
+}
+
+.vacio p {
+    max-width: 42ch;
+}
+
+.cargando {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 48px 24px;
+    color: var(--tinta-suave);
+}
+
+.cargando::before {
+    content: "";
+    width: 20px;
+    height: 20px;
+    border: 2.5px solid var(--linea);
+    border-top-color: var(--pizarra);
+    border-radius: 50%;
+    animation: girar 700ms linear infinite;
+}
+
+/* Bloque gris que late mientras llegan los datos. */
+.esqueleto {
+    min-height: 16px;
+    border-radius: var(--radio-pequeno);
+    background: linear-gradient(90deg, #e3e6df 25%, #eef0eb 50%, #e3e6df 75%);
+    background-size: 200% 100%;
+    animation: latir 1.2s ease-in-out infinite;
+}
+
+/* ---------- 13. Modal y avisos (toast) ---------- */
+.modal {
+    width: min(520px, calc(100vw - 32px));
+    padding: 0;
+    border: none;
+    border-radius: 14px;
+    color: var(--tinta);
+    background: var(--papel);
+    box-shadow: var(--sombra-alta);
+}
+
+.modal::backdrop {
+    background: rgb(23 35 31 / 45%);
+    backdrop-filter: blur(2px);
+}
+
+.modal[open] {
+    animation: aparecer 160ms ease-out;
+}
+
+.modal-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 20px 0 24px;
+}
+
+.modal-cabecera h2 {
+    font-size: 1.5rem;
+}
+
+.modal-cuerpo {
+    padding: 14px 24px 24px;
+}
+
+.modal-pie {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding-top: 20px;
+}
+
+.toasts {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: min(380px, calc(100vw - 40px));
+}
+
+.toast {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 13px 14px;
+    border-radius: var(--radio);
+    font-size: 0.92rem;
+    color: #e9eeeb;
+    background: var(--pizarra);
+    box-shadow: var(--sombra-alta);
+    animation: entrar-toast 200ms ease-out;
+}
+
+.toast svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+}
+
+.toast p {
+    flex: 1;
+}
+
+.toast-exito svg {
+    color: #6fd3a0;
+}
+
+.toast-error svg {
+    color: #ff9b7a;
+}
+
+.toast-info svg {
+    color: var(--seguridad);
+}
+
+.toast-saliendo {
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 180ms, transform 180ms;
+}
+
+/* ---------- 14. Pantallas de acceso (iniciar sesión, registro, contraseña) ---------- */
+.acceso {
+    display: grid;
+    grid-template-columns: minmax(380px, min(44vw, 720px)) 1fr;
+    min-height: 100vh;
+}
+
+.acceso-panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 32px;
+    padding: 40px 48px;
+    overflow: hidden;
+    color: #dfe6e2;
+    background: var(--pizarra);
+}
+
+/* Franja de seguridad en el borde, como la de un muelle de carga. */
+.acceso-panel::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 10px;
+    background: repeating-linear-gradient(-45deg, var(--seguridad) 0 12px, var(--pizarra) 12px 24px);
+}
+
+.acceso-panel .marca {
+    align-self: flex-start;
+    width: 200px;
+    padding: 0;
+}
+
+.acceso-titular {
+    max-width: 12ch;
+    font-family: var(--fuente-titulo);
+    font-size: clamp(3rem, 5.4vw, 5rem);
+    font-weight: 800;
+    line-height: 0.95;
+    letter-spacing: 0.005em;
+    text-transform: uppercase;
+    color: #fff;
+}
+
+.acceso-titular span {
+    color: var(--seguridad);
+}
+
+.acceso-texto {
+    max-width: 38ch;
+    margin-top: 18px;
+    font-size: 1.05rem;
+    color: #aebbb4;
+}
+
+.acceso-pie {
+    color: #7f8c86;
+}
+
+.acceso-pie .codigo-barras {
+    max-width: 280px;
+    height: 44px;
+    margin: 0 0 8px;
+    color: #dfe6e2;
+    opacity: 0.85;
+}
+
+.acceso-contenido {
+    display: grid;
+    place-items: center;
+    padding: 40px 24px;
+}
+
+.tarjeta-acceso {
+    width: min(420px, 100%);
+}
+
+.tarjeta-acceso h1 {
+    font-family: var(--fuente-titulo);
+    font-size: 2.3rem;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.tarjeta-acceso > p {
+    margin: 8px 0 24px;
+    color: var(--tinta-suave);
+}
+
+.acceso-enlaces {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid var(--linea);
+    font-size: 0.92rem;
+}
+
+/* Datos de solo lectura en pares etiqueta / valor (perfil). */
+.datos {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 12px 24px;
+    margin: 0;
+}
+
+.datos dt {
+    font-family: var(--fuente-datos);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--tinta-suave);
+    padding-top: 2px;
+}
+
+.datos dd {
+    margin: 0;
+    font-weight: 500;
+}
+
+.rejilla-dos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 20px;
+    align-items: start;
+}
+
+/* ---------- 15. Pantallas pequeñas y movimiento ---------- */
+@media (max-width: 960px) {
+    .aplicacion {
+        grid-template-columns: 1fr;
+    }
+
+    /* La barra lateral se vuelve un menú que entra desde la izquierda. */
+    .barra-lateral {
+        position: fixed;
+        left: 0;
+        z-index: 40;
+        width: var(--ancho-lateral);
+        transform: translateX(-100%);
+        transition: transform 200ms ease-out;
+    }
+
+    .menu-abierto .barra-lateral {
+        transform: none;
+        box-shadow: var(--sombra-alta);
+    }
+
+    .fondo-menu {
+        position: fixed;
+        inset: 0;
+        z-index: 30;
+        background: rgb(23 35 31 / 40%);
+    }
+
+    .boton-menu {
+        display: inline-grid;
+    }
+
+    .barra-superior {
+        padding: 0 16px;
+    }
+
+    .contenido {
+        padding: 22px 16px 48px;
+    }
+
+    .usuario-datos {
+        display: none;
+    }
+
+    .acceso {
+        grid-template-columns: 1fr;
+    }
+
+    .acceso-panel {
+        gap: 20px;
+        padding: 28px 24px;
+    }
+
+    .acceso-panel::after {
+        top: auto;
+        left: 0;
+        width: auto;
+        height: 8px;
+    }
+
+    .acceso-titular {
+        font-size: 2.6rem;
+    }
+
+    .acceso-pie {
+        display: none;
+    }
+}
+
+@media (max-width: 560px) {
+    .pagina-cabecera h1 {
+        font-size: 1.9rem;
+    }
+
+    .ruta-actual {
+        display: none;
+    }
+
+    .boton-menu {
+        margin-right: auto;
+    }
+}
+
+@keyframes aparecer {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+}
+
+@keyframes entrar-toast {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+}
+
+@keyframes girar {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes latir {
+    from {
+        background-position: 200% 0;
+    }
+
+    to {
+        background-position: -200% 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 1ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 1ms !important;
+    }
+}
