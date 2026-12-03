@@ -109,6 +109,24 @@ public class ServicioGestionPermisos
     }
 
     /// <summary>
+    /// Historial de todas las solicitudes, en cualquier estado y de todos los usuarios, de la más
+    /// reciente a la más antigua (RF-GP-08). Solo Administrador.
+    /// </summary>
+    public async Task<IReadOnlyList<SolicitudPermisoRespuesta>> ListarTodasAsync()
+    {
+        var solicitudes = await ConsultaConUsuarios()
+            .OrderByDescending(s => s.Id)
+            .ToListAsync();
+        return solicitudes.Select(SolicitudPermisoRespuesta.De).ToList();
+    }
+
+    /// <summary>
+    /// Los permisos que se pueden solicitar (RF-GP-09), tomados del enum <see cref="PermisoSolicitable"/>:
+    /// así la interfaz no tiene que escribirlos a mano y un permiso nuevo aparece solo.
+    /// </summary>
+    public static IReadOnlyList<string> ListarCatalogo() => Enum.GetNames<PermisoSolicitable>();
+
+    /// <summary>
     /// Aprueba la solicitud (RF-GP-03) y aplica el permiso en el mismo paso (RF-GP-05):
     /// Pendiente → Aprobada → Aplicada y se crea el <see cref="PermisoOtorgado"/>. Todo se guarda con
     /// un único SaveChanges, que EF Core ejecuta en una transacción: o queda todo, o nada.

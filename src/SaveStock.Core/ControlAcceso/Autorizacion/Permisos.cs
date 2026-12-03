@@ -23,6 +23,7 @@ public static class Permisos
         [Operacion.CerrarSesion] = NivelAcceso.Autenticado,
         [Operacion.CambiarContrasena] = NivelAcceso.Autenticado,
         [Operacion.CrearSolicitudPermiso] = NivelAcceso.Autenticado,
+        [Operacion.ConsultarCatalogoPermisos] = NivelAcceso.Autenticado,
         [Operacion.ConsultarMisSolicitudesPermiso] = NivelAcceso.Autenticado,
 
         // Inventario: exigen sesión; el rol de cada cambio de estado lo decide su máquina de estados,
@@ -69,6 +70,7 @@ public static class Permisos
         [Operacion.ConsultarSolicitudesPendientes] = NivelAcceso.Administrador,
         [Operacion.AprobarSolicitudPermiso] = NivelAcceso.Administrador,
         [Operacion.RechazarSolicitudPermiso] = NivelAcceso.Administrador,
+        [Operacion.ConsultarTodasLasSolicitudesPermiso] = NivelAcceso.Administrador,
 
         // Cola de correos (#71): solo el Administrador la consulta (RF-NOT-11).
         [Operacion.ConsultarColaCorreos] = NivelAcceso.Administrador,
