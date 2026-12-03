@@ -126,4 +126,72 @@ public class GestionPermisosTests : IClassFixture<SaveStockFactory>
         Assert.Equal(HttpStatusCode.Conflict, segunda.StatusCode);
         Assert.Equal("La solicitud está en estado Aplicada y no se puede aprobar.", (await LeerJsonAsync(segunda)).GetProperty("mensaje").GetString());
     }
+
+    [Fact]
+    [Trait("Requisito", "RF-GP-08")]
+    public async Task Todas_ComoAdministrador_TraeCualquierEstadoDeLaMasRecienteALaMasAntigua()
+    {
+        // Preparar
+        var estandar = await CrearAsync("historial", Rol.Estandar);
+        var admin = await CrearAsync("admin", Rol.Administrador);
+        using var clienteEstandar = await _fabrica.ClienteConSesionAsync(estandar);
+        using var clienteAdmin = await _fabrica.ClienteConSesionAsync(admin);
+        var rechazada = await CrearSolicitudAsync(clienteEstandar);
+        await clienteAdmin.PostAsync($"/api/permisos/solicitudes/{rechazada}/rechazar", Json("{\"motivo\":\"No corresponde\"}"));
+        var pendiente = await CrearSolicitudAsync(clienteEstandar);
+
+        // Actuar
+        var respuesta = await clienteAdmin.GetAsync("/api/permisos/solicitudes");
+
+        // Verificar
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        var ids = (await LeerJsonAsync(respuesta)).EnumerateArray().Select(s => s.GetProperty("id").GetInt32()).ToList();
+        Assert.Contains(rechazada, ids);
+        Assert.Contains(pendiente, ids);
+        Assert.True(ids.IndexOf(pendiente) < ids.IndexOf(rechazada));
+    }
+
+    [Fact]
+    [Trait("Requisito", "RF-GP-08")]
+    public async Task Todas_ComoEstandar_Responde403()
+    {
+        // Preparar
+        using var cliente = await _fabrica.ClienteConSesionAsync(await CrearAsync("curioso", Rol.Estandar));
+
+        // Actuar
+        var respuesta = await cliente.GetAsync("/api/permisos/solicitudes");
+
+        // Verificar
+        Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
+    }
+
+    [Fact]
+    [Trait("Requisito", "RF-GP-09")]
+    public async Task Catalogo_ConSesion_DevuelveLosPermisosQueSePuedenSolicitar()
+    {
+        // Preparar
+        using var cliente = await _fabrica.ClienteConSesionAsync(await CrearAsync("catalogo", Rol.Estandar));
+
+        // Actuar
+        var respuesta = await cliente.GetAsync("/api/permisos/catalogo");
+
+        // Verificar
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        var permisos = (await LeerJsonAsync(respuesta)).EnumerateArray().Select(p => p.GetString()).ToList();
+        Assert.Equal(["VerListadoUsuarios", "RecibirOrdenesDeCompra"], permisos);
+    }
+
+    [Fact]
+    [Trait("Requisito", "RF-GP-09")]
+    public async Task Catalogo_SinSesion_Responde401()
+    {
+        // Preparar
+        using var cliente = _fabrica.CreateClient();
+
+        // Actuar
+        var respuesta = await cliente.GetAsync("/api/permisos/catalogo");
+
+        // Verificar
+        Assert.Equal(HttpStatusCode.Unauthorized, respuesta.StatusCode);
+    }
 }
