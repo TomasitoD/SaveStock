@@ -360,4 +360,70 @@ public sealed class InventarioConGestionPermisosTests : IDisposable
         Assert.Equal(ServicioOrdenesCompra.MensajeOrdenCambio, resultado.Mensaje);
         Assert.Equal(EstadoOrdenCompra.Cancelada, await EstadoDeAsync(idOrden));
     }
+
+    [Fact]
+    [Trait("Requisito", "RF-NEG-02")]
+    public async Task ListarOrdenes_DelAdministrador_MuestraLasDeTodos()
+    {
+        // Preparar
+        var ana = await _bd.CrearUsuarioAsync("ana@negocio.com");
+        var luis = await _bd.CrearUsuarioAsync("luis@negocio.com");
+        var admin = await _bd.CrearUsuarioAsync("admin@negocio.com", rol: Rol.Administrador);
+        await Ordenes().CrearAsync(ana, "Proveedor de Ana");
+        await Ordenes().CrearAsync(luis, "Proveedor de Luis");
+
+        // Actuar
+        var ordenes = await Ordenes().ListarAsync(admin);
+
+        // Verificar
+        Assert.Equal(2, ordenes.Count);
+    }
+
+    [Fact]
+    [Trait("Requisito", "RF-NEG-04")]
+    public async Task EnviarOrden_DeOtroEstandar_DevuelveNoEncontradoYSigueEnBorrador()
+    {
+        // Preparar
+        var ana = await _bd.CrearUsuarioAsync("ana@negocio.com");
+        var luis = await _bd.CrearUsuarioAsync("luis@negocio.com");
+        var deLuis = await Ordenes().CrearAsync(luis, "Proveedor de Luis");
+
+        // Actuar
+        var resultado = await Ordenes().EnviarAsync(ana, deLuis.Valor!.Id);
+
+        // Verificar
+        Assert.Equal(TipoError.NoEncontrado, resultado.TipoError);
+        Assert.Equal(EstadoOrdenCompra.Borrador, await EstadoDeAsync(deLuis.Valor.Id));
+    }
+
+    [Fact]
+    [Trait("Requisito", "RF-NEG-05")]
+    public async Task CancelarOrden_DeOtroEstandar_DevuelveNoEncontradoYSigueEnBorrador()
+    {
+        // Preparar
+        var ana = await _bd.CrearUsuarioAsync("ana@negocio.com");
+        var luis = await _bd.CrearUsuarioAsync("luis@negocio.com");
+        var deLuis = await Ordenes().CrearAsync(luis, "Proveedor de Luis");
+
+        // Actuar
+        var resultado = await Ordenes().CancelarAsync(ana, deLuis.Valor!.Id);
+
+        // Verificar
+        Assert.Equal(TipoError.NoEncontrado, resultado.TipoError);
+        Assert.Equal(EstadoOrdenCompra.Borrador, await EstadoDeAsync(deLuis.Valor.Id));
+    }
+
+    [Fact]
+    [Trait("Requisito", "RF-NEG-02")]
+    public async Task ConsultarOrden_QueNoExiste_DevuelveNoEncontrado()
+    {
+        // Preparar
+        var admin = await _bd.CrearUsuarioAsync("admin@negocio.com", rol: Rol.Administrador);
+
+        // Actuar
+        var resultado = await Ordenes().ConsultarAsync(admin, 999);
+
+        // Verificar
+        Assert.Equal(TipoError.NoEncontrado, resultado.TipoError);
+    }
 }
