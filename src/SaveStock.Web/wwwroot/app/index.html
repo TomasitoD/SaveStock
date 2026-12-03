@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SaveStock</title>
+    <meta name="theme-color" content="#17231f">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" href="/app/css/app.css">
+</head>
+<body>
+    <!-- Pantallas de acceso (iniciar sesión, registro, contraseña): sin barra lateral. -->
+    <div id="acceso" class="acceso" hidden></div>
+
+    <!-- Aplicación con sesión: barra lateral, barra superior y contenido de la vista actual. -->
+    <div id="aplicacion" class="aplicacion" hidden>
+        <aside id="barra-lateral" class="barra-lateral">
+            <a class="marca" href="#/inicio" id="marca"></a>
+            <nav id="navegacion" class="navegacion" aria-label="Secciones"></nav>
+            <div class="barra-pie">
+                <a href="/">Páginas clásicas de SaveStock</a>
+            </div>
+        </aside>
+        <div id="fondo-menu" class="fondo-menu" hidden></div>
+
+        <div class="zona-principal">
+            <header class="barra-superior">
+                <button id="boton-menu" class="boton-icono boton-menu" type="button" aria-label="Abrir el menú" aria-controls="barra-lateral" aria-expanded="false"></button>
+                <p id="ruta-actual" class="ruta-actual rotulo"></p>
+                <a id="campana" class="boton-icono" href="#/notificaciones" aria-label="Notificaciones"></a>
+                <span class="separador-vertical"></span>
+                <a id="usuario-actual" class="usuario-actual" href="#/perfil"></a>
+                <button id="boton-salir" class="boton-icono" type="button" aria-label="Cerrar sesión" title="Cerrar sesión"></button>
+            </header>
+            <main id="contenido" class="contenido" tabindex="-1"></main>
+        </div>
+    </div>
+
+    <!-- Avisos temporales (toast). aria-live hace que los lectores de pantalla los anuncien. -->
+    <div id="toasts" class="toasts" aria-live="polite"></div>
+
+    <noscript>
+        <p style="padding: 24px">SaveStock necesita JavaScript. También puedes usar las <a href="/">páginas clásicas</a>.</p>
+    </noscript>
+
+    <script type="module" src="/app/js/app.js"></script>
+</body>
+</html>

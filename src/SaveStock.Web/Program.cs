@@ -44,7 +44,10 @@ await InicializadorBaseDatos.InicializarAsync(app.Services);
 
 app.MapOpenApi();
 app.MapScalarApiReference(); // Documentación interactiva en /scalar
-app.UseStaticFiles(); // Estilos de las páginas (wwwroot/css/sitio.css)
+// Interfaz web (#100): /app redirige a /app/ y /app/ entrega wwwroot/app/index.html.
+// Solo aplica a carpetas de wwwroot con index.html; las páginas Razor ("/") no cambian.
+app.UseDefaultFiles();
+app.UseStaticFiles(); // Estilos de las páginas (wwwroot/css/sitio.css) e interfaz web (wwwroot/app)
 app.MapRazorPages();
 
 // Un archivo de endpoints por feature.
