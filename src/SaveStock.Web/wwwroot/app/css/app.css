@@ -1913,6 +1913,16 @@ a.kpi:hover {
     overflow-wrap: anywhere;
 }
 
+/* #122 */
+.entrada-cantidad {
+    width: 5rem;
+}
+
+.total-venta {
+    margin-top: 0.75rem;
+    text-align: right;
+}
+
 /* #123 */
 /* Reportes de compras, ventas y general: la ganancia en verde y la pérdida en rojo. */
 .acciones-reporte {

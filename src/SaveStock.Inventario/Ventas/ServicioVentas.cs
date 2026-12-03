@@ -6,7 +6,10 @@ using SaveStock.Inventario.Productos;
 
 namespace SaveStock.Inventario.Ventas;
 
-/// <summary>Una línea de lo que llega para registrar una venta.</summary>
+/// <summary>
+/// Una línea de lo que llega para registrar una venta. No tiene precio a propósito: el precio se
+/// copia del catálogo (Producto.PrecioDop) y solo se cambia en Productos; si la petición trae uno, se ignora.
+/// </summary>
 public record DatosLineaVenta(int? ProductoId, int? Cantidad);
 
 /// <summary>
