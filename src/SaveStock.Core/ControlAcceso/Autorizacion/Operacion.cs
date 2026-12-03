@@ -36,6 +36,8 @@ public enum Operacion
     ConsultarSolicitudesPendientes,
     AprobarSolicitudPermiso,
     RechazarSolicitudPermiso,
+    ConsultarTodasLasSolicitudesPermiso,
+    ConsultarCatalogoPermisos,
 
     // Inventario (#50)
     CrearOrdenDeCompra,
