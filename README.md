@@ -1562,6 +1562,17 @@ curl -s -w ' -> %{http_code}\n' "$API/api/permisos/solicitudes/pendientes" -H "A
 
 `[{"id":1,"solicitante":{"id":2,"nombre":"sofia"},"permiso":"VerListadoUsuarios","estado":"Pendiente",...}] -> 200`.
 
+El historial completo, en cualquier estado y de la más reciente a la más antigua, es
+`GET /api/permisos/solicitudes` (solo Administrador, RF-GP-08; un Estándar recibe `403`). Los permisos
+que se pueden pedir los da `GET /api/permisos/catalogo` (cualquier usuario con sesión, RF-GP-09):
+
+```bash
+curl -s -w ' -> %{http_code}\n' "$API/api/permisos/solicitudes" -H "Authorization: Bearer $ADMIN"
+curl -s -w ' -> %{http_code}\n' "$API/api/permisos/catalogo" -H "Authorization: Bearer $SOFIA"
+```
+
+`[...] -> 200` y `["VerListadoUsuarios","RecibirOrdenesDeCompra"] -> 200`.
+
 **8.5 Aprobar: queda registrado quién y cuándo (RF-GP-03), y el permiso se aplica solo (RF-GP-05).**
 
 ```bash

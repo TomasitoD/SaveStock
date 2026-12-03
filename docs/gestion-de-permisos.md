@@ -79,6 +79,8 @@ comparte estados, tabla ni código con ella.
 | `POST /api/permisos/solicitudes` `{"permiso":"VerListadoUsuarios"}` o `{"permiso":"RecibirOrdenesDeCompra"}` | Cualquier usuario con sesión | `201` con la solicitud en `Pendiente` |
 | `GET /api/permisos/solicitudes/mias` | Cualquier usuario con sesión | `200` con solo sus propias solicitudes |
 | `GET /api/permisos/solicitudes/pendientes` | Administrador | `200` con las pendientes de todos |
+| `GET /api/permisos/solicitudes` | Administrador | `200` con todas, en cualquier estado, de la más reciente a la más antigua (RF-GP-08) |
+| `GET /api/permisos/catalogo` | Cualquier usuario con sesión | `200` con los permisos que se pueden solicitar (RF-GP-09) |
 | `POST /api/permisos/solicitudes/{id}/aprobar` | Administrador | `200` con la solicitud en `Aplicada` |
 | `POST /api/permisos/solicitudes/{id}/rechazar` `{"motivo":"..."}` | Administrador | `200` con la solicitud en `Rechazada` |
 
