@@ -66,6 +66,12 @@ public static class Permisos
         [Operacion.ConsultarReporteSolicitudesPermiso] = NivelAcceso.Autenticado,
         [Operacion.ConsultarReporteComprasPorProveedor] = NivelAcceso.Autenticado,
 
+        // #123: compras y ventas las ve cualquiera con sesión (un Estándar solo lo suyo, lo filtra el
+        // servicio); el reporte general con la ganancia del negocio es solo para el Administrador (RF-REP-08).
+        [Operacion.ConsultarReporteCompras] = NivelAcceso.Autenticado,
+        [Operacion.ConsultarReporteVentas] = NivelAcceso.Autenticado,
+        [Operacion.ConsultarReporteGeneral] = NivelAcceso.Administrador,
+
         // Notificaciones (#70): exigen sesión; que cada uno vea y marque solo las suyas lo verifica
         // ServicioNotificaciones (RF-NOT-04, RF-NOT-05).
         [Operacion.ConsultarNotificaciones] = NivelAcceso.Autenticado,
