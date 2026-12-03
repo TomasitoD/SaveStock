@@ -1912,3 +1912,44 @@ a.kpi:hover {
     color: var(--peligro);
     overflow-wrap: anywhere;
 }
+
+/* #123 */
+/* Reportes de compras, ventas y general: la ganancia en verde y la pérdida en rojo. */
+.acciones-reporte {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.kpi-ganancia {
+    border-color: var(--exito-borde);
+    background: var(--exito-fondo);
+}
+
+.kpi-ganancia .kpi-valor {
+    color: var(--exito);
+}
+
+.kpi-perdida {
+    border-color: var(--peligro-borde);
+    background: var(--peligro-fondo);
+}
+
+.kpi-perdida .kpi-valor {
+    color: var(--peligro);
+}
+
+.cifra-ganancia {
+    font-weight: 600;
+    color: var(--exito);
+}
+
+.cifra-perdida {
+    font-weight: 600;
+    color: var(--peligro);
+}
+
+.sku-reporte {
+    display: block;
+    font-family: var(--fuente-datos);
+    font-size: 0.78rem;
+}
