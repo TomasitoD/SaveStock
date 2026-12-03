@@ -458,6 +458,54 @@ La orden se crea con `"montoDop":1800`; al recibirla queda `Recibida` con `"mont
 (7 × 180) y el stock del producto sube 7 unidades. Con el token de un Estándar, `GET /api/proveedores`
 responde `403` y `GET /api/proveedores/opciones` responde `200` sin ningún costo.
 
+## Ventas
+
+Órdenes de venta con descuento automático de stock (RF-NEG-20 a RF-NEG-22). Viven en las tablas
+`OrdenesVenta` y `LineasVenta` de `datos/inventario.db`; las reglas están en
+`src/SaveStock.Inventario/Ventas/ServicioVentas.cs`. En la interfaz web, la vista **Ventas** (`#/ventas`).
+
+| Operación | Ruta | Quién puede |
+|---|---|---|
+| Registrar (RF-NEG-20, RF-NEG-21) | `POST /api/ventas` → `201` | Cualquier usuario con sesión |
+| Listar (RF-NEG-22) | `GET /api/ventas` | El Estándar ve las suyas; el Administrador, todas |
+| Consultar una (RF-NEG-22) | `GET /api/ventas/{id}` | Igual; una venta ajena para un Estándar responde `404` |
+
+- **Cuerpo:** `{ "cliente", "lineas": [{ "productoId", "cantidad" }] }`. El cliente es opcional (hasta 100
+  caracteres). Al menos una línea, cantidad mayor que 0 y sin productos repetidos.
+- **Precio copiado:** cada línea guarda el nombre y el `precioDop` del producto en el momento de la venta;
+  si después cambia el catálogo, la venta conserva lo que se cobró.
+- **Stock (RF-NEG-21):** la venta y el descuento del stock van en la misma transacción. Si a un producto
+  no le alcanza el stock responde `409` con el nombre y lo que queda, y no cambia nada (tampoco las
+  líneas anteriores). Cada descuento es un `UPDATE ... WHERE Stock >= cantidad`: si dos ventas compiten
+  por la última unidad, solo una la consigue.
+- **Respuesta:** `{ "id", "usuarioId", "cliente", "fecha", "totalDop", "lineas": [{ "productoId", "nombreProducto", "precioUnitarioDop", "cantidad", "subtotalDop" }] }`.
+  El listado sale de la más reciente a la más antigua.
+- **Errores:** datos inválidos `400`, producto o venta que no existe `404`, stock insuficiente `409`, sin
+  sesión `401`.
+
+> **Si ya habías ejecutado una versión anterior**, borra los datos antes de arrancar
+> (`docker compose down -v`, o `rm -rf datos` sin Docker): `EnsureCreated` no agrega las tablas de
+> ventas a una base `inventario.db` que ya existe.
+
+**Probarlo.** Con la sesión del administrador inicial, crea un producto con 3 unidades y véndelo:
+
+```bash
+API=http://localhost:5080
+TOKEN=$(curl -s -X POST "$API/api/sesion/iniciar" -H 'Content-Type: application/json' \
+  -d '{"correo":"admin@example.com","contrasena":"Admin12345"}' | jq -r .token)
+PRODUCTO=$(curl -s -X POST "$API/api/productos" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"nombre":"Aceite 1 L","sku":"ACE-001","precioDop":400,"stock":3,"stockMinimo":1}' | jq -r .id)
+curl -s -w ' -> %{http_code}\n' -X POST "$API/api/ventas" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d "{\"cliente\":\"Juan\",\"lineas\":[{\"productoId\":$PRODUCTO,\"cantidad\":2}]}"
+curl -s -w ' -> %{http_code}\n' -X POST "$API/api/ventas" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d "{\"lineas\":[{\"productoId\":$PRODUCTO,\"cantidad\":2}]}"
+curl -s -w ' -> %{http_code}\n' "$API/api/productos/$PRODUCTO" -H "Authorization: Bearer $TOKEN"
+curl -s -w ' -> %{http_code}\n' "$API/api/ventas" -H "Authorization: Bearer $TOKEN"
+```
+
+La primera venta responde `201` con `"totalDop":800`, la segunda `409` ("No hay stock suficiente de
+"Aceite 1 L": quedan 1 unidades."), el producto queda con `"stock":1` y el listado trae una sola venta.
+
 ## Auditoría
 
 SaveStock guarda un **historial de auditoría** de los cambios importantes del Core (RF-AUD-01 a

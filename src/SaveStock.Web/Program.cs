@@ -72,6 +72,7 @@ app.MapAuditoriaEndpoints();
 
 // Catálogo de productos (#99)
 app.MapProductosEndpoints();
+app.MapVentasEndpoints();
 
 // Proveedores con sus costos (#121)
 app.MapProveedoresEndpoints();

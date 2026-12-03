@@ -3,6 +3,7 @@ using SaveStock.Core.Datos;
 using SaveStock.Inventario.OrdenesDeCompra;
 using SaveStock.Inventario.Productos;
 using SaveStock.Inventario.Proveedores;
+using SaveStock.Inventario.Ventas;
 
 namespace SaveStock.Inventario.Datos;
 
@@ -26,6 +27,10 @@ public class InventarioDbContext : DbContext
     public DbSet<ProductoDeProveedor> ProductosDeProveedor => Set<ProductoDeProveedor>();
 
     public DbSet<LineaOrdenCompra> LineasOrdenCompra => Set<LineaOrdenCompra>();
+
+    public DbSet<OrdenVenta> OrdenesVenta => Set<OrdenVenta>();
+
+    public DbSet<LineaVenta> LineasVenta => Set<LineaVenta>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -94,5 +99,17 @@ public class InventarioDbContext : DbContext
             producto.Property(p => p.Sku).HasMaxLength(Producto.LargoMaximoSku).IsRequired().UseCollation("NOCASE");
             producto.HasIndex(p => p.Sku).IsUnique();
         });
+
+        // Órdenes de venta (#122). ProductoId no lleva clave foránea a Productos: la línea guarda
+        // una copia del nombre y del precio, y la venta se conserva aunque el producto se elimine.
+        modelBuilder.Entity<OrdenVenta>(venta =>
+        {
+            venta.Property(v => v.Cliente).HasMaxLength(OrdenVenta.LargoMaximoCliente);
+            venta.HasIndex(v => v.UsuarioId);
+            venta.HasMany(v => v.Lineas).WithOne().HasForeignKey(l => l.OrdenVentaId);
+        });
+
+        modelBuilder.Entity<LineaVenta>(linea =>
+            linea.Property(l => l.NombreProducto).HasMaxLength(Producto.LargoMaximoNombre).IsRequired());
     }
 }

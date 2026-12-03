@@ -12,6 +12,7 @@ export const rutas = [
     { ruta: '#/inicio', titulo: 'Inicio', icono: 'inicio', grupo: 'Operación', soloAdmin: false, modulo: () => import('./vistas/inicio.js') },
     { ruta: '#/productos', titulo: 'Productos', icono: 'productos', grupo: 'Operación', soloAdmin: false, modulo: () => import('./vistas/productos.js') },
     { ruta: '#/ordenes', titulo: 'Órdenes de compra', icono: 'ordenes', grupo: 'Operación', soloAdmin: false, modulo: () => import('./vistas/ordenes.js') },
+    { ruta: '#/ventas', titulo: 'Ventas', icono: 'ventas', grupo: 'Operación', soloAdmin: false, modulo: () => import('./vistas/ventas.js') },
     { ruta: '#/documentos', titulo: 'Documentos', icono: 'documentos', grupo: 'Operación', soloAdmin: false, modulo: () => import('./vistas/documentos.js') },
     { ruta: '#/reportes', titulo: 'Reportes', icono: 'reportes', grupo: 'Operación', soloAdmin: false, modulo: () => import('./vistas/reportes.js') },
 

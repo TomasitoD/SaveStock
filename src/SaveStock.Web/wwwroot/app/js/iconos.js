@@ -28,6 +28,7 @@ const TRAZOS = {
     eliminar: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13'],
     flecha: ['M5 12h14', 'M13 6l6 6-6 6'],
     llave: ['M8 15a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M11.5 11H21', 'M18 11v3', 'M15 11v2'],
+    ventas: ['M3 5h2l2.4 10.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6.2', 'M9 20h.01', 'M17 20h.01'],
 };
 
 const SVG = 'http://www.w3.org/2000/svg';
