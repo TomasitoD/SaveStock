@@ -64,6 +64,7 @@ export async function mostrar(contenedor, parametros) {
         if (admin) {
             columnas.push({
                 titulo: el('span', { class: 'solo-lector' }, 'Acciones'),
+                clase: 'columna-acciones',
                 valor: p => el('div', { class: 'acciones' },
                     el('button', { class: 'boton boton-pequeno', type: 'button', onclick: () => abrirFormulario(p, cargar) }, 'Editar'),
                     el('button', { class: 'boton boton-pequeno boton-secundario', type: 'button', 'aria-label': `Eliminar ${p.nombre}`, onclick: () => eliminar(p, cargar) }, icono('eliminar'))),

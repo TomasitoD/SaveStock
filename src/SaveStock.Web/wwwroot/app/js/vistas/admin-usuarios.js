@@ -58,7 +58,7 @@ function tablaUsuarios(usuarios, recargar) {
         },
         { titulo: 'Rol', valor: u => insigniaRol(u.rol) },
         { titulo: 'Estado', valor: u => insigniaCuenta(u) },
-        { titulo: 'Acciones', valor: u => u.id === miId ? el('span', { class: 'texto-suave' }, '—') : acciones(u, recargar) },
+        { titulo: 'Acciones', clase: 'columna-acciones', valor: u => u.id === miId ? el('span', { class: 'texto-suave' }, '—') : acciones(u, recargar) },
     ], usuarios, 'No hay usuarios que coincidan con la búsqueda.');
 }
 

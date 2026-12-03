@@ -846,6 +846,13 @@ a.kpi:hover {
     justify-content: flex-end;
 }
 
+/* Columna de botones: el encabezado se alinea a la derecha, igual que los botones de cada fila. */
+.tabla .columna-acciones {
+    width: 1%;
+    text-align: right;
+    white-space: nowrap;
+}
+
 /* ---------- 10. Insignias ---------- */
 .insignia {
     display: inline-flex;

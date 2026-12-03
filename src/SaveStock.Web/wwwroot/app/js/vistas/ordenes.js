@@ -70,7 +70,7 @@ async function mostrarLista(contenedor, parametros) {
         { titulo: 'Estado', valor: o => insigniaEstado(o.estado) },
         { titulo: 'Monto', clase: 'numero', valor: o => formatearDop(o.montoDop) },
         { titulo: 'Último cambio', valor: o => formatearFecha(o.fechaActualizacion) },
-        { titulo: el('span', { class: 'solo-lector' }, 'Acciones'), valor: o => el('div', { class: 'acciones' }, el('a', { class: 'boton boton-pequeno', href: `#/ordenes/${o.id}` }, 'Ver')) },
+        { titulo: el('span', { class: 'solo-lector' }, 'Acciones'), clase: 'columna-acciones', valor: o => el('div', { class: 'acciones' }, el('a', { class: 'boton boton-pequeno', href: `#/ordenes/${o.id}` }, 'Ver')) },
     ];
 
     const textoVacio = filtro
