@@ -30,7 +30,10 @@ public class InventarioDbContext : DbContext
             orden.Property(o => o.Proveedor).HasMaxLength(OrdenDeCompra.LargoMaximoProveedor).IsRequired();
 
             // El estado se guarda como texto ("Borrador", "Enviada"...) para que la base se lea sola.
-            orden.Property(o => o.Estado).HasConversion<string>().HasMaxLength(20);
+            // Token de concurrencia (RD-04): al guardar, EF agrega "AND Estado = <estado leído>" al UPDATE.
+            // Si otra petición cambió el estado entre la lectura y el guardado, no se actualiza ninguna
+            // fila y SaveChanges lanza DbUpdateConcurrencyException (el servicio responde 409).
+            orden.Property(o => o.Estado).HasConversion<string>().HasMaxLength(20).IsConcurrencyToken();
             orden.HasIndex(o => o.Estado);
 
             // CreadaPorUsuarioId apunta a un usuario de otra base: es un número simple, sin clave foránea.

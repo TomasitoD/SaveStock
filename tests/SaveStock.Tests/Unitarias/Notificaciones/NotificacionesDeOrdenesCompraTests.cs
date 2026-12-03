@@ -1,4 +1,5 @@
 using SaveStock.Core.Auditoria;
+using SaveStock.Core.Comun;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using SaveStock.Core.ControlAcceso.Administracion;
@@ -48,10 +49,12 @@ public sealed class NotificacionesDeOrdenesCompraTests : IDisposable
         new DbContextOptionsBuilder<InventarioDbContext>().UseSqlite(_conexionInventario).Options);
 
     /// <summary>El servicio de órdenes con sus dependencias reales, como en una petición nueva.</summary>
-    private ServicioOrdenesCompra Ordenes()
+    private ServicioOrdenesCompra Ordenes() => OrdenesCon(CrearInventario());
+
+    /// <summary>El servicio de órdenes sobre un contexto del inventario dado (una petición que ya leyó la orden).</summary>
+    private ServicioOrdenesCompra OrdenesCon(InventarioDbContext inventario)
     {
         var core = _bd.CrearContexto();
-        var inventario = CrearInventario();
         _contextos.Add(core);
         _contextos.Add(inventario);
         var notificaciones = NotificacionesDePrueba.Crear(core, _reloj);
@@ -164,5 +167,28 @@ public sealed class NotificacionesDeOrdenesCompraTests : IDisposable
         Assert.True(recibida.Exito);
         Assert.Empty(await NotificacionesDeAsync(luis));
         Assert.Empty(await CorreosParaAsync("luis@example.com"));
+    }
+
+    // #62
+    [Fact]
+    [Trait("Requisito", "RF-NOT-03")]
+    public async Task RecibirOrden_ConConflictoDeConcurrencia_NoNotifica()
+    {
+        // Preparar: una petición ya leyó la orden Enviada y otra la cancela antes de que la primera guarde.
+        var admin = await _bd.CrearUsuarioAsync("admin@example.com", rol: Rol.Administrador);
+        var luis = await _bd.CrearUsuarioAsync("luis@example.com");
+        var creada = await Ordenes().CrearAsync(luis, "Distribuidora Caribe", 15000m);
+        var id = creada.Valor!.Id;
+        await Ordenes().EnviarAsync(luis, id);
+        var contextoPrimera = CrearInventario();
+        await contextoPrimera.OrdenesDeCompra.FindAsync(id);
+        await Ordenes().CancelarAsync(admin, id);
+
+        // Actuar
+        var recibida = await OrdenesCon(contextoPrimera).RecibirAsync(admin, id);
+
+        // Verificar
+        Assert.Equal(TipoError.Conflicto, recibida.TipoError);
+        Assert.Equal(0, await TotalNotificacionesAsync());
     }
 }
