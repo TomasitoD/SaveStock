@@ -83,6 +83,7 @@ function columnas(alCambiar) {
         { titulo: 'Fecha', valor: d => formatearFecha(d.fechaSubida) },
         {
             titulo: el('span', { class: 'solo-lector' }, 'Acciones'),
+            clase: 'columna-acciones',
             valor: d => el('div', { class: 'acciones' },
                 el('button', {
                     class: 'boton boton-pequeno',

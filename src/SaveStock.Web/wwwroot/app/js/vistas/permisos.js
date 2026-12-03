@@ -1,11 +1,13 @@
-// Permisos (RF-GP-01 a RF-GP-07, #44).
+// Permisos (RF-GP-01 a RF-GP-09, #44, #118).
 //
 // Cualquier usuario: pide un permiso (POST /api/permisos/solicitudes { permiso }) y ve sus
 // solicitudes (GET /api/permisos/solicitudes/mias) con el estado y el motivo si fue rechazada.
+// Los permisos que se pueden pedir vienen de GET /api/permisos/catalogo (RF-GP-09).
 // Administrador: además ve las pendientes de todos (GET /api/permisos/solicitudes/pendientes) y las
-// aprueba (POST .../{id}/aprobar) o las rechaza con un motivo (POST .../{id}/rechazar { motivo }).
+// aprueba (POST .../{id}/aprobar) o las rechaza con un motivo (POST .../{id}/rechazar { motivo }),
+// y consulta el historial de todas las solicitudes (GET /api/permisos/solicitudes, RF-GP-08).
 //
-// La pestaña va en la dirección (#/permisos?pestana=pendientes) para que se pueda volver a ella.
+// La pestaña va en la dirección (#/permisos?pestana=historial) para que se pueda volver a ella.
 // Las reglas (no resolver la propia, no repetir una pendiente) las aplica la API: aquí solo se
 // muestra el mensaje que responde.
 
@@ -16,28 +18,38 @@ import {
     formatearFecha, insigniaEstado, cargando, icono,
 } from '../ui.js';
 
-// Catálogo de permisos que se pueden pedir (PermisoSolicitable en el Core). No hay un endpoint que lo
-// liste, así que se declara aquí con un texto que el usuario entienda.
-const PERMISOS = [
-    {
-        valor: 'VerListadoUsuarios',
+// Texto que el usuario entiende para cada permiso del catálogo. La lista de permisos la da la API;
+// si llega uno que no está aquí, se muestra con su nombre tal cual y sin descripción.
+const TEXTO_PERMISO = {
+    VerListadoUsuarios: {
         nombre: 'Ver el listado de usuarios',
         descripcion: 'Consultar la lista de usuarios del sistema, que por rol es solo de Administradores.',
     },
-    {
-        valor: 'RecibirOrdenesDeCompra',
+    RecibirOrdenesDeCompra: {
         nombre: 'Recibir órdenes de compra',
         descripcion: 'Marcar como recibidas tus propias órdenes de compra enviadas, que por rol es solo de Administradores.',
     },
-];
+};
 
 function nombrePermiso(valor) {
-    return PERMISOS.find(p => p.valor === valor)?.nombre ?? valor;
+    return TEXTO_PERMISO[valor]?.nombre ?? valor;
 }
+
+function descripcionPermiso(valor) {
+    return TEXTO_PERMISO[valor]?.descripcion ?? '';
+}
+
+// Pestañas del Administrador. Un Estándar solo ve sus solicitudes, sin pestañas.
+const PESTANAS = [
+    { valor: 'pendientes', texto: 'Por resolver' },
+    { valor: 'historial', texto: 'Historial' },
+    { valor: 'mias', texto: 'Mis solicitudes' },
+];
 
 export async function mostrar(contenedor, parametros) {
     const admin = esAdministrador();
-    const pestana = admin && parametros.pestana !== 'mias' ? 'pendientes' : 'mias';
+    const pestana = !admin ? 'mias'
+        : PESTANAS.some(p => p.valor === parametros.pestana) ? parametros.pestana : 'pendientes';
 
     contenedor.append(cabecera('Permisos',
         admin
@@ -46,8 +58,7 @@ export async function mostrar(contenedor, parametros) {
 
     if (admin) {
         contenedor.append(el('nav', { class: 'pestanas', 'aria-label': 'Secciones de permisos' },
-            enlacePestana('Por resolver', '#/permisos?pestana=pendientes', pestana === 'pendientes'),
-            enlacePestana('Mis solicitudes', '#/permisos?pestana=mias', pestana === 'mias')));
+            PESTANAS.map(p => enlacePestana(p.texto, `#/permisos?pestana=${p.valor}`, pestana === p.valor))));
     }
 
     const zona = el('div', { class: 'vista' });
@@ -55,6 +66,8 @@ export async function mostrar(contenedor, parametros) {
 
     if (pestana === 'pendientes') {
         await mostrarPendientes(zona);
+    } else if (pestana === 'historial') {
+        await mostrarHistorial(zona);
     } else {
         await mostrarMias(zona);
     }
@@ -68,11 +81,15 @@ function enlacePestana(texto, ruta, activa) {
 
 async function mostrarMias(zona) {
     const zonaTabla = el('section', {}, cargando());
+    const zonaFormulario = el('section', { class: 'tarjeta' }, el('h2', {}, 'Pedir un permiso'), cargando());
     zona.replaceChildren(
-        el('div', { class: 'rejilla-dos' }, formularioSolicitud(() => cargarMias(zonaTabla)), ayudaEstados()),
+        el('div', { class: 'rejilla-dos' }, zonaFormulario, ayudaEstados()),
         el('h2', {}, 'Mis solicitudes'),
         zonaTabla);
-    await cargarMias(zonaTabla);
+    await Promise.all([
+        cargarFormulario(zonaFormulario, () => cargarMias(zonaTabla)),
+        cargarMias(zonaTabla),
+    ]);
 }
 
 async function cargarMias(zonaTabla) {
@@ -86,7 +103,7 @@ async function cargarMias(zonaTabla) {
         { titulo: 'N.º', valor: s => el('span', { class: 'mono' }, s.id) },
         { titulo: 'Permiso', valor: s => nombrePermiso(s.permiso) },
         { titulo: 'Estado', valor: s => insigniaEstado(s.estado) },
-        { titulo: 'Pedida', valor: s => formatearFecha(s.fechaCreacion) },
+        { titulo: 'Pedida', clase: 'fecha', valor: s => formatearFecha(s.fechaCreacion) },
         { titulo: 'Resuelta', valor: s => resolucion(s) },
         { titulo: 'Motivo del rechazo', valor: s => s.motivoRechazo ?? el('span', { class: 'texto-suave' }, '—') },
     ], respuesta.datos, 'Todavía no has pedido ningún permiso.'));
@@ -102,13 +119,28 @@ function resolucion(solicitud) {
         solicitud.aprobador ? el('span', { class: 'texto-suave' }, ` · por ${solicitud.aprobador.nombre}`) : null);
 }
 
-function formularioSolicitud(alCrear) {
+/** Pide el catálogo a la API y, con él, arma el formulario. Si falla, muestra el mensaje de la API. */
+async function cargarFormulario(zonaFormulario, alCrear) {
+    const titulo = zonaFormulario.firstChild;
+    const respuesta = await api('GET', '/api/permisos/catalogo');
+    if (!respuesta.ok) {
+        zonaFormulario.replaceChildren(titulo, alerta(respuesta.mensaje));
+        return;
+    }
+    if (respuesta.datos.length === 0) {
+        zonaFormulario.replaceChildren(titulo, el('p', { class: 'texto-suave' }, 'No hay permisos que se puedan pedir.'));
+        return;
+    }
+    zonaFormulario.replaceChildren(titulo, formularioSolicitud(respuesta.datos, alCrear));
+}
+
+function formularioSolicitud(catalogo, alCrear) {
     const zonaMensaje = el('div');
-    const descripcion = el('small', {}, PERMISOS[0].descripcion);
+    const descripcion = el('small', {}, descripcionPermiso(catalogo[0]));
     const selector = el('select', { name: 'permiso', required: true },
-        PERMISOS.map(p => el('option', { value: p.valor }, p.nombre)));
+        catalogo.map(permiso => el('option', { value: permiso }, nombrePermiso(permiso))));
     selector.addEventListener('change', () => {
-        descripcion.textContent = PERMISOS.find(p => p.valor === selector.value).descripcion;
+        descripcion.textContent = descripcionPermiso(selector.value);
     });
 
     const etiqueta = campo('Permiso', selector);
@@ -134,7 +166,7 @@ function formularioSolicitud(alCrear) {
         await alCrear();
     });
 
-    return el('section', { class: 'tarjeta' }, el('h2', {}, 'Pedir un permiso'), formulario);
+    return formulario;
 }
 
 function ayudaEstados() {
@@ -145,6 +177,52 @@ function ayudaEstados() {
             el('div', {}, insigniaEstado('Aplicada')), el('p', {}, 'Se aprobó y ya tienes el permiso.'),
             el('div', {}, insigniaEstado('Rechazada')), el('p', {}, 'No se aprobó. El motivo aparece en la tabla.')),
         el('p', { class: 'texto-suave', style: { marginTop: '14px' } }, 'Recibes una notificación cuando se resuelve.'));
+}
+
+// ---------- Historial (Administrador) ----------
+
+/**
+ * Todas las solicitudes de todos los usuarios, de la más reciente a la más antigua (RF-GP-08).
+ * El filtro por estado se aplica aquí, sobre la lista que ya llegó: no vuelve a llamar a la API.
+ */
+async function mostrarHistorial(zona) {
+    zona.replaceChildren(cargando());
+    const respuesta = await api('GET', '/api/permisos/solicitudes');
+    if (!respuesta.ok) {
+        zona.replaceChildren(alerta(respuesta.mensaje));
+        return;
+    }
+
+    const solicitudes = respuesta.datos;
+    // Los estados que aparecen en la lista, en el orden en que se ven por primera vez.
+    const estados = [...new Set(solicitudes.map(s => s.estado))];
+    const selector = el('select', { name: 'estado' },
+        el('option', { value: '' }, 'Todos'),
+        estados.map(estado => el('option', { value: estado }, estado)));
+    const cuenta = el('p', { class: 'texto-suave filtros-cuenta', 'aria-live': 'polite' });
+    const zonaTabla = el('div');
+
+    const pintar = () => {
+        const filtradas = selector.value ? solicitudes.filter(s => s.estado === selector.value) : solicitudes;
+        cuenta.textContent = `${filtradas.length} de ${solicitudes.length} solicitudes`;
+        zonaTabla.replaceChildren(tabla([
+            { titulo: 'N.º', valor: s => el('span', { class: 'mono' }, s.id) },
+            { titulo: 'Solicitante', valor: s => s.solicitante.nombre },
+            { titulo: 'Permiso', valor: s => nombrePermiso(s.permiso) },
+            { titulo: 'Estado', valor: s => insigniaEstado(s.estado) },
+            { titulo: 'Pedida', clase: 'fecha', valor: s => formatearFecha(s.fechaCreacion) },
+            { titulo: 'Resuelta', valor: s => resolucion(s) },
+            { titulo: 'Motivo del rechazo', valor: s => s.motivoRechazo ?? el('span', { class: 'texto-suave' }, '—') },
+        ], filtradas, selector.value ? 'Ninguna solicitud tiene ese estado.' : 'Todavía nadie ha pedido un permiso.'));
+    };
+    selector.addEventListener('change', pintar);
+
+    zona.replaceChildren(
+        el('div', { class: 'filtros', role: 'search', 'aria-label': 'Filtrar el historial' },
+            campo('Estado', selector),
+            cuenta),
+        zonaTabla);
+    pintar();
 }
 
 // ---------- Por resolver (Administrador) ----------
@@ -164,9 +242,10 @@ async function mostrarPendientes(zona) {
         { titulo: 'N.º', valor: s => el('span', { class: 'mono' }, s.id) },
         { titulo: 'Solicitante', valor: s => s.solicitante.nombre },
         { titulo: 'Permiso', valor: s => nombrePermiso(s.permiso) },
-        { titulo: 'Pedida', valor: s => formatearFecha(s.fechaCreacion) },
+        { titulo: 'Pedida', clase: 'fecha', valor: s => formatearFecha(s.fechaCreacion) },
         {
             titulo: 'Acciones',
+            clase: 'columna-acciones',
             valor: s => s.solicitante.id === miId
                 // La API también lo rechaza (RF-GP-07); aquí se avisa antes de intentarlo.
                 ? el('span', { class: 'texto-suave' }, 'Tuya: la resuelve otro Administrador')
