@@ -54,6 +54,11 @@ Recibir una orden depende de Gestión de permisos: `ServicioOrdenesCompra.Recibi
 Estándar tiene el permiso `RecibirOrdenesDeCompra` aprobado antes de llamar a la máquina de estados. La
 máquina de estados no depende de la de Gestión de permisos (RF-NEG-09): cada una tiene sus propios estados.
 
+**Dos cambios al mismo tiempo (RD-04).** El estado de la orden es un token de concurrencia: al guardar,
+el `UPDATE` lleva la condición `Estado = <estado leído>`. Si otra petición cambió el estado entre la
+lectura y el guardado, no se actualiza ninguna fila y la operación responde `409` sin aplicar el segundo
+cambio (ni su notificación). Así nunca se aplican dos transiciones desde el mismo estado.
+
 ## Estados terminales (RF-NEG-05)
 
 **Recibida** y **Cancelada**. No sale ninguna transición de ellos: cualquier intento de cambiar una
