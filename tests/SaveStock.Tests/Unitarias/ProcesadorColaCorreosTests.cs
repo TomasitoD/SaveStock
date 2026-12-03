@@ -388,6 +388,110 @@ public sealed class ProcesadorColaCorreosTests : IDisposable
         }
     }
 
+    // #34: un correo que quedó en Enviando porque el enviador se interrumpió.
+
+    /// <summary>Simula que el enviador se corta (Ctrl+C) en medio del envío: el correo queda en Enviando.</summary>
+    private async Task InterrumpirEnvioAsync()
+    {
+        using var cancelacion = new CancellationTokenSource();
+        var enviador = new EnviadorFalso
+        {
+            AlEnviar = () =>
+            {
+                cancelacion.Cancel();
+                cancelacion.Token.ThrowIfCancellationRequested();
+                return Task.CompletedTask;
+            },
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => CrearProcesador(enviador).ProcesarAsync(cancelacion.Token));
+    }
+
+    [Fact]
+    [Trait("Requisito", "RF-NOT-10")]
+    public async Task Un_envio_interrumpido_queda_enviando_con_la_hora_del_reclamo()
+    {
+        // Preparar
+        var id = await EncolarAsync();
+        _reloj.Avanzar(TimeSpan.FromMinutes(1));
+
+        // Actuar
+        await InterrumpirEnvioAsync();
+
+        // Verificar
+        var correo = await LeerAsync(id);
+        Assert.Equal(EstadoCorreo.Enviando, correo.Estado);
+        Assert.Equal(_reloj.AhoraUtc, correo.FechaUltimoIntento);
+    }
+
+    [Fact]
+    [Trait("Requisito", "RF-NOT-10")]
+    public async Task Un_correo_en_enviando_pasado_el_tiempo_limite_vuelve_a_la_cola_y_se_envia()
+    {
+        // Preparar
+        var id = await EncolarAsync();
+        await InterrumpirEnvioAsync();
+        _reloj.Avanzar(ProcesadorColaCorreos.TiempoLimiteEnviando + TimeSpan.FromMinutes(1));
+        var enviador = new EnviadorFalso();
+
+        // Actuar
+        var resumen = await CrearProcesador(enviador).ProcesarAsync();
+
+        // Verificar: el intento cortado cuenta como intento.
+        Assert.Equal(1, resumen.Enviados);
+        Assert.Single(enviador.Enviados);
+        var correo = await LeerAsync(id);
+        Assert.Equal(EstadoCorreo.Enviado, correo.Estado);
+        Assert.Equal(1, correo.Intentos);
+    }
+
+    [Fact]
+    [Trait("Requisito", "RF-NOT-12")]
+    public async Task Un_correo_en_enviando_antes_del_tiempo_limite_no_se_toca()
+    {
+        // Preparar: otro enviador lo reclamó hace poco y puede estar mandándolo ahora mismo.
+        var id = await EncolarAsync();
+        await InterrumpirEnvioAsync();
+        _reloj.Avanzar(ProcesadorColaCorreos.TiempoLimiteEnviando - TimeSpan.FromMinutes(1));
+        var enviador = new EnviadorFalso();
+
+        // Actuar
+        await CrearProcesador(enviador).ProcesarAsync();
+
+        // Verificar
+        Assert.Equal(0, enviador.Llamadas);
+        var correo = await LeerAsync(id);
+        Assert.Equal(EstadoCorreo.Enviando, correo.Estado);
+        Assert.Equal(0, correo.Intentos);
+    }
+
+    [Fact]
+    [Trait("Requisito", "RF-NOT-10")]
+    public async Task Un_correo_interrumpido_en_su_ultimo_intento_queda_fallido_y_no_se_envia()
+    {
+        // Preparar: ya falló dos veces y el tercer intento se cortó.
+        var id = await EncolarAsync();
+        var fallando = new EnviadorFalso { Error = new ErrorEnvioCorreoException("No se pudo conectar con el servidor SMTP.") };
+        for (var ejecucion = 1; ejecucion < ProcesadorColaCorreos.MaximoIntentos; ejecucion++)
+        {
+            await CrearProcesador(fallando).ProcesarAsync();
+        }
+
+        await InterrumpirEnvioAsync();
+        _reloj.Avanzar(ProcesadorColaCorreos.TiempoLimiteEnviando + TimeSpan.FromMinutes(1));
+        var enviador = new EnviadorFalso();
+
+        // Actuar
+        await CrearProcesador(enviador).ProcesarAsync();
+
+        // Verificar
+        Assert.Equal(0, enviador.Llamadas);
+        var correo = await LeerAsync(id);
+        Assert.Equal(EstadoCorreo.Fallido, correo.Estado);
+        Assert.Equal(ProcesadorColaCorreos.MaximoIntentos, correo.Intentos);
+        Assert.Equal(ProcesadorColaCorreos.MensajeEnvioInterrumpido, correo.UltimoError);
+    }
+
     /// <summary>Enviador de prueba: no manda nada, cuenta las llamadas y puede simular fallas.</summary>
     private sealed class EnviadorFalso : IEnviadorCorreo
     {

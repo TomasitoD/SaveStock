@@ -17,7 +17,8 @@ defectos de la variante B: cada defecto está plantado en su propia etiqueta, y 
 
 La **Práctica 3** pone a funcionar el **módulo de inventario**: las órdenes de compra se crean, se
 consultan, se envían, se reciben y se cancelan (ver la [sección 9](#9-órdenes-de-compra-rf-neg-02-a-rf-neg-06-rf-neg-09-rd-04-rd-07-rd-09)).
-Un Estándar solo puede recibir una orden si un Administrador le aprobó el permiso.
+Un Estándar solo puede recibir una orden si un Administrador le aprobó el permiso, y solo recibe las
+suyas: la orden de otro usuario le responde `404`, igual que al consultarla.
 
 La **Práctica 4** agrega la tercera pieza del Core, el **manejador de documentos** (subir, listar,
 descargar y eliminar de forma lógica, ver la [sección 10](#10-documentos-rf-doc-01-a-rf-doc-05-rd-06-rd-07)),
@@ -332,6 +333,60 @@ Con una solicitud pendiente y tres órdenes creadas en noviembre (dos a `Distrib
 
 Con el token de un Estándar, los mismos comandos cuentan solo sus solicitudes y sus órdenes.
 
+## Productos
+
+Catálogo de productos del inventario con su stock (RF-NEG-10 a RF-NEG-14). Vive en la tabla `Productos`
+de `datos/inventario.db`; las reglas están en `src/SaveStock.Inventario/Productos/ServicioProductos.cs`.
+
+| Operación | Ruta | Quién puede |
+|---|---|---|
+| Listar y buscar (RF-NEG-10) | `GET /api/productos?buscar=texto` | Cualquier usuario con sesión |
+| Consultar uno (RF-NEG-10) | `GET /api/productos/{id}` | Cualquier usuario con sesión |
+| Crear (RF-NEG-11) | `POST /api/productos` → `201` | Administrador |
+| Editar (RF-NEG-12) | `PUT /api/productos/{id}` → `200` | Administrador |
+| Eliminar (RF-NEG-13) | `DELETE /api/productos/{id}` → `204` | Administrador |
+
+- **Cuerpo de crear y editar:** `{ "nombre", "sku", "descripcion", "precioDop", "stock", "stockMinimo" }`.
+  El nombre (hasta 100 caracteres) y el SKU (hasta 40) son obligatorios; la descripción (hasta 500) es
+  opcional. Precio, stock y stock mínimo no pueden ser negativos; si no se envían quedan en `0`.
+- **SKU único sin distinguir mayúsculas:** si ya existe `ARR-001`, crear o editar otro con `arr-001`
+  responde `409`.
+- **Búsqueda:** `buscar` filtra por nombre o SKU que contengan el texto, sin distinguir mayúsculas. El
+  listado sale ordenado por nombre.
+- **Stock bajo (RF-NEG-14):** cada producto trae `stockBajo`, que es `true` cuando `stock <= stockMinimo`.
+- **Respuesta:** `{ "id", "nombre", "sku", "descripcion", "precioDop", "stock", "stockMinimo", "stockBajo", "fechaCreacion" }`
+  (la fecha en UTC).
+- **Errores:** datos inválidos `400`, producto que no existe `404`, SKU repetido `409`, un Estándar que
+  crea, edita o elimina `403`, sin sesión `401`.
+
+> **Si ya habías ejecutado una versión anterior**, borra los datos antes de arrancar
+> (`docker compose down -v`, o `rm -rf datos` sin Docker): `EnsureCreated` no agrega la tabla
+> `Productos` a una base `inventario.db` que ya existe.
+
+**Probarlo.** Con la sesión del administrador inicial (los valores de `.env.example`):
+
+```bash
+API=http://localhost:5080
+TOKEN=$(curl -s -X POST "$API/api/sesion/iniciar" -H 'Content-Type: application/json' \
+  -d '{"correo":"admin@example.com","contrasena":"Admin12345"}' | jq -r .token)
+curl -s -w ' -> %{http_code}\n' -X POST "$API/api/productos" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"nombre":"Arroz Selecto 5 lb","sku":"ARR-001","descripcion":"Saco de arroz","precioDop":250,"stock":3,"stockMinimo":5}'
+curl -s -w ' -> %{http_code}\n' -X POST "$API/api/productos" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"nombre":"Otro arroz","sku":"arr-001","precioDop":100,"stock":1,"stockMinimo":0}'
+curl -s -w ' -> %{http_code}\n' "$API/api/productos?buscar=arroz" -H "Authorization: Bearer $TOKEN"
+curl -s -w ' -> %{http_code}\n' -X PUT "$API/api/productos/1" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"nombre":"Arroz Selecto 5 lb","sku":"ARR-001","descripcion":"Saco de arroz","precioDop":250,"stock":40,"stockMinimo":5}'
+curl -s -w ' -> %{http_code}\n' -X DELETE "$API/api/productos/1" -H "Authorization: Bearer $TOKEN"
+curl -s -w ' -> %{http_code}\n' "$API/api/productos"
+```
+
+El primero responde `201` con `"stockBajo":true` (3 no supera el mínimo de 5), el segundo `409` porque
+el SKU ya existe en otras mayúsculas, la búsqueda `200` con el producto, la edición `200` con
+`"stockBajo":false`, la eliminación `204` y el último `401` porque no lleva sesión. Con el token de un
+Estándar, el listado y la consulta responden `200` y crear, editar o eliminar responden `403`.
+
 ## Auditoría
 
 SaveStock guarda un **historial de auditoría** de los cambios importantes del Core (RF-AUD-01 a
@@ -607,6 +662,11 @@ motivo en `UltimoError` y ya no se vuelve a intentar (RF-NOT-10). Un Administrad
 la tabla `CorreosEnCola` ahora tiene la columna `FechaUltimoIntento` y `EnsureCreated` no altera una base
 existente.
 
+Mientras se envía, el correo está `Enviando`. Si el enviador se corta a mitad de camino (Ctrl+C, caída),
+el correo quedaría ahí para siempre; por eso, al empezar cada ejecución, los que llevan **más de 10
+minutos** en `Enviando` vuelven a `Pendiente` y se envían en esa misma ejecución. El intento cortado
+cuenta como intento: si era el 3.º, el correo queda `Fallido` con `UltimoError` = `El envío se interrumpió antes de terminar.`
+
 ### Interfaz web
 
 Además de la API, la web tiene páginas para usar el sistema desde el navegador:
@@ -656,7 +716,9 @@ Las pruebas de la **máquina de estados del inventario** están en
 fila de las tablas de `docs/maquina-de-estados.md` y por los estados terminales. La **prueba de
 integración con Gestión de permisos** es
 `tests/SaveStock.Tests/Integracion/InventarioConGestionPermisosTests.cs`: usa los dos servicios reales,
-sin dobles y sin levantar la aplicación.
+sin dobles y sin levantar la aplicación. Las rutas de `/api/ordenes` se prueban por HTTP en
+`tests/SaveStock.Tests/Integracion/OrdenesDeCompraTests.cs` (sin sesión, crear, listar, consultar, enviar,
+recibir, cancelar y las transiciones rechazadas).
 
 ### Pruebas de la auditoría (Asignación 4)
 
@@ -1633,6 +1695,14 @@ curl -s -w ' -> %{http_code}\n' -X POST "$API/api/ordenes/$ORDEN/recibir" -H "Au
 Resultado: primero `{"mensaje":"Necesitas el permiso RecibirOrdenesDeCompra aprobado para recibir órdenes."} -> 403`,
 después `Aprobar -> 200`, `"estado":"Recibida"` con `200`, y por último un `400` porque Recibida es terminal.
 
+Con el permiso, un Estándar solo recibe **sus propias** órdenes: si Tito tuviera el permiso aprobado e
+intentara recibir la orden de Sofía, recibiría `404` (como al consultarla). El Administrador recibe
+cualquier orden sin pedir el permiso.
+
+Si dos peticiones cambian el estado de la misma orden a la vez (por ejemplo, una la recibe y otra la
+cancela), gana la primera que guarda y la otra responde `{"mensaje":"La orden cambió mientras se procesaba la operación. Consúltala e inténtalo de nuevo."} -> 409`
+sin cambiar nada (RD-04).
+
 **9.7 Persistencia (RD-09).** Reinicia la web y consulta la orden: sigue en Recibida.
 
 ```bash
@@ -1753,6 +1823,7 @@ descarga, y `duena@example.com` inicia sesión.
 | RF-DOC-01 a RF-DOC-04 (subir, listar, descargar, eliminación lógica) | `src/SaveStock.Core/Documentos/ServicioDocumentos.cs` |
 | Endpoints de documentos | `src/SaveStock.Web/Endpoints/DocumentosEndpoints.cs` |
 | Órdenes de compra (RF-NEG-02 a RF-NEG-06) | `src/SaveStock.Inventario/OrdenesDeCompra/ServicioOrdenesCompra.cs` |
+| Catálogo de productos (RF-NEG-10 a RF-NEG-14) | `src/SaveStock.Inventario/Productos/ServicioProductos.cs` y `src/SaveStock.Web/Endpoints/ProductosEndpoints.cs` |
 | API externa (tasa de cambio, RD-10) | `src/SaveStock.Inventario/TasaDeCambio/ClienteExchangeRateApi.cs` |
 | RF-DOC-05, RD-09 (contenedor y volúmenes) | `Dockerfile`, `docker-compose.yml`, `.dockerignore` |
 | Endpoints (solo traducen HTTP, RD-02) | `src/SaveStock.Web/Endpoints/` |
@@ -1768,7 +1839,7 @@ responsabilidad (RD-01) y la dependencia va en un solo sentido: el Core no refer
 | Proyecto | Qué hace | Depende de |
 |---|---|---|
 | `src/SaveStock.Core` | Biblioteca del Core: control de acceso (registro, sesión, roles, contraseñas), cola de correos, seguridad y datos (`datos/savestock.db`). Toda la lógica de negocio vive aquí (RD-02). | — |
-| `src/SaveStock.Inventario` | Módulo de negocio: la orden de compra y su máquina de estados, con su propia base (`datos/inventario.db`). | — |
+| `src/SaveStock.Inventario` | Módulo de negocio: la orden de compra con su máquina de estados y el catálogo de productos, con su propia base (`datos/inventario.db`). | — |
 | `src/SaveStock.Web` | Aplicación ASP.NET Core: la API en `/api`, las páginas y la documentación en `/scalar`. Solo traduce HTTP a llamadas a los servicios y aplica los permisos. | Core, Inventario |
 | `src/SaveStock.Enviador` | Consola aparte que manda por SMTP los correos pendientes de la cola y termina (RF-NOT-09). | Core |
 | `tests/SaveStock.Tests` | Pruebas xUnit: unitarias de los servicios del Core e integración de la API. | Core, Web |
@@ -1781,7 +1852,7 @@ docker-compose.yml         servicios y volúmenes
 .env.example               variables de entorno con valores de ejemplo
 docs/                      maquina-de-estados.md, gestion-de-permisos.md
 src/SaveStock.Core/        Comun/, ControlAcceso/, Correo/, Datos/, Documentos/, GestionPermisos/
-src/SaveStock.Inventario/  OrdenesDeCompra/, TasaDeCambio/, Datos/
+src/SaveStock.Inventario/  OrdenesDeCompra/, Productos/, TasaDeCambio/, Datos/
 src/SaveStock.Web/         Endpoints/, Filtros/, Errores/, Pages/
 src/SaveStock.Enviador/
 tests/SaveStock.Tests/     Unitarias/, Integracion/, Apoyo/

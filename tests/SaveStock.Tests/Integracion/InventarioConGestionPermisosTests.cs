@@ -44,8 +44,11 @@ public sealed class InventarioConGestionPermisosTests : IDisposable
         return new(contexto, _reloj, NotificacionesDePrueba.Crear(contexto, _reloj), new ServicioAuditoria(contexto, _reloj));
     }
 
-    private ServicioOrdenesCompra Ordenes() =>
-        new(CrearInventario(), GestionPermisos(), _reloj, _tasa, NotificacionesDePrueba.Crear(_bd.CrearContexto(), _reloj));
+    private ServicioOrdenesCompra Ordenes() => OrdenesCon(CrearInventario());
+
+    /// <summary>El servicio de órdenes sobre un contexto dado, para simular una petición que ya leyó la orden.</summary>
+    private ServicioOrdenesCompra OrdenesCon(InventarioDbContext inventario) =>
+        new(inventario, GestionPermisos(), _reloj, _tasa, NotificacionesDePrueba.Crear(_bd.CrearContexto(), _reloj));
 
     private async Task<int> CrearOrdenEnviadaAsync(Usuario usuario)
     {
@@ -70,14 +73,15 @@ public sealed class InventarioConGestionPermisosTests : IDisposable
         var idOrden = await CrearOrdenEnviadaAsync(estandar);
         var solicitud = await GestionPermisos().CrearSolicitudAsync(estandar, nameof(PermisoSolicitable.RecibirOrdenesDeCompra));
 
-        // Actuar y verificar: con la solicitud sin aprobar, se rechaza y el estado no cambia.
+        // Actuar: intenta recibir con la solicitud sin aprobar, un Administrador la aprueba y lo intenta otra vez.
         var antes = await Ordenes().RecibirAsync(estandar, idOrden);
-        Assert.Equal(TipoError.Prohibido, antes.TipoError);
-        Assert.Equal(EstadoOrdenCompra.Enviada, await EstadoDeAsync(idOrden));
-
-        // Actuar y verificar: cuando un Administrador aprueba, la misma operación se permite.
+        var estadoAntes = await EstadoDeAsync(idOrden);
         await GestionPermisos().AprobarAsync(admin, solicitud.Valor!.Id);
         var despues = await Ordenes().RecibirAsync(estandar, idOrden);
+
+        // Verificar: antes de aprobar se rechaza y el estado no cambia; después, la misma operación se permite.
+        Assert.Equal(TipoError.Prohibido, antes.TipoError);
+        Assert.Equal(EstadoOrdenCompra.Enviada, estadoAntes);
         Assert.True(despues.Exito);
         Assert.Equal(EstadoOrdenCompra.Recibida, await EstadoDeAsync(idOrden));
     }
@@ -119,6 +123,69 @@ public sealed class InventarioConGestionPermisosTests : IDisposable
         // Verificar
         Assert.Equal(TipoError.Prohibido, resultado.TipoError);
         Assert.Equal(EstadoOrdenCompra.Enviada, await EstadoDeAsync(idOrden));
+    }
+
+    private async Task AprobarPermisoDeRecibirAsync(Usuario estandar, Usuario admin)
+    {
+        var solicitud = await GestionPermisos().CrearSolicitudAsync(estandar, nameof(PermisoSolicitable.RecibirOrdenesDeCompra));
+        await GestionPermisos().AprobarAsync(admin, solicitud.Valor!.Id);
+    }
+
+    // #61
+    [Fact]
+    [Trait("Requisito", "RF-NEG-06")]
+    public async Task RecibirOrden_DeOtroEstandarConElPermiso_DevuelveNoEncontradoYNoCambia()
+    {
+        // Preparar: Ana tiene el permiso aprobado, pero la orden es de Luis.
+        var ana = await _bd.CrearUsuarioAsync("ana@negocio.com");
+        var luis = await _bd.CrearUsuarioAsync("luis@negocio.com");
+        var admin = await _bd.CrearUsuarioAsync("admin@negocio.com", rol: Rol.Administrador);
+        await AprobarPermisoDeRecibirAsync(ana, admin);
+        var idOrden = await CrearOrdenEnviadaAsync(luis);
+
+        // Actuar
+        var resultado = await Ordenes().RecibirAsync(ana, idOrden);
+
+        // Verificar
+        Assert.Equal(TipoError.NoEncontrado, resultado.TipoError);
+        Assert.Equal(ServicioOrdenesCompra.MensajeOrdenNoExiste, resultado.Mensaje);
+        Assert.Equal(EstadoOrdenCompra.Enviada, await EstadoDeAsync(idOrden));
+    }
+
+    // #61
+    [Fact]
+    [Trait("Requisito", "RF-NEG-06")]
+    public async Task RecibirOrden_DeOtroEstandarSinElPermiso_DevuelveProhibido()
+    {
+        // Preparar
+        var ana = await _bd.CrearUsuarioAsync("ana@negocio.com");
+        var luis = await _bd.CrearUsuarioAsync("luis@negocio.com");
+        var idOrden = await CrearOrdenEnviadaAsync(luis);
+
+        // Actuar
+        var resultado = await Ordenes().RecibirAsync(ana, idOrden);
+
+        // Verificar
+        Assert.Equal(TipoError.Prohibido, resultado.TipoError);
+        Assert.Equal(EstadoOrdenCompra.Enviada, await EstadoDeAsync(idOrden));
+    }
+
+    // #61
+    [Fact]
+    [Trait("Requisito", "RF-NEG-06")]
+    public async Task RecibirOrden_PorElAdministrador_RecibeLaOrdenDeCualquierEstandar()
+    {
+        // Preparar
+        var luis = await _bd.CrearUsuarioAsync("luis@negocio.com");
+        var admin = await _bd.CrearUsuarioAsync("admin@negocio.com", rol: Rol.Administrador);
+        var idOrden = await CrearOrdenEnviadaAsync(luis);
+
+        // Actuar
+        var resultado = await Ordenes().RecibirAsync(admin, idOrden);
+
+        // Verificar
+        Assert.True(resultado.Exito);
+        Assert.Equal(EstadoOrdenCompra.Recibida, await EstadoDeAsync(idOrden));
     }
 
     [Fact]
@@ -268,5 +335,95 @@ public sealed class InventarioConGestionPermisosTests : IDisposable
         // Verificar
         Assert.Equal(TipoError.Prohibido, resultado.TipoError);
         Assert.Equal(EstadoOrdenCompra.Enviada, await EstadoDeAsync(idOrden));
+    }
+
+    // #62
+    [Fact]
+    [Trait("Requisito", "RD-04")]
+    public async Task CambiarEstado_SiOtraPeticionLoCambioDespuesDeLeerla_DevuelveConflictoYGanaElPrimero()
+    {
+        // Preparar: la primera petición ya leyó la orden Enviada (queda en su contexto) y, antes de que
+        // guarde, otra petición con su propio contexto la cancela.
+        var luis = await _bd.CrearUsuarioAsync("luis@negocio.com");
+        var admin = await _bd.CrearUsuarioAsync("admin@negocio.com", rol: Rol.Administrador);
+        var idOrden = await CrearOrdenEnviadaAsync(luis);
+        using var contextoPrimera = CrearInventario();
+        await contextoPrimera.OrdenesDeCompra.FindAsync(idOrden);
+        var cancelada = await Ordenes().CancelarAsync(admin, idOrden);
+
+        // Actuar: la primera petición intenta recibir con el estado que leyó (Enviada).
+        var resultado = await OrdenesCon(contextoPrimera).RecibirAsync(admin, idOrden);
+
+        // Verificar
+        Assert.True(cancelada.Exito);
+        Assert.Equal(TipoError.Conflicto, resultado.TipoError);
+        Assert.Equal(ServicioOrdenesCompra.MensajeOrdenCambio, resultado.Mensaje);
+        Assert.Equal(EstadoOrdenCompra.Cancelada, await EstadoDeAsync(idOrden));
+    }
+
+    [Fact]
+    [Trait("Requisito", "RF-NEG-02")]
+    public async Task ListarOrdenes_DelAdministrador_MuestraLasDeTodos()
+    {
+        // Preparar
+        var ana = await _bd.CrearUsuarioAsync("ana@negocio.com");
+        var luis = await _bd.CrearUsuarioAsync("luis@negocio.com");
+        var admin = await _bd.CrearUsuarioAsync("admin@negocio.com", rol: Rol.Administrador);
+        await Ordenes().CrearAsync(ana, "Proveedor de Ana");
+        await Ordenes().CrearAsync(luis, "Proveedor de Luis");
+
+        // Actuar
+        var ordenes = await Ordenes().ListarAsync(admin);
+
+        // Verificar
+        Assert.Equal(2, ordenes.Count);
+    }
+
+    [Fact]
+    [Trait("Requisito", "RF-NEG-04")]
+    public async Task EnviarOrden_DeOtroEstandar_DevuelveNoEncontradoYSigueEnBorrador()
+    {
+        // Preparar
+        var ana = await _bd.CrearUsuarioAsync("ana@negocio.com");
+        var luis = await _bd.CrearUsuarioAsync("luis@negocio.com");
+        var deLuis = await Ordenes().CrearAsync(luis, "Proveedor de Luis");
+
+        // Actuar
+        var resultado = await Ordenes().EnviarAsync(ana, deLuis.Valor!.Id);
+
+        // Verificar
+        Assert.Equal(TipoError.NoEncontrado, resultado.TipoError);
+        Assert.Equal(EstadoOrdenCompra.Borrador, await EstadoDeAsync(deLuis.Valor.Id));
+    }
+
+    [Fact]
+    [Trait("Requisito", "RF-NEG-05")]
+    public async Task CancelarOrden_DeOtroEstandar_DevuelveNoEncontradoYSigueEnBorrador()
+    {
+        // Preparar
+        var ana = await _bd.CrearUsuarioAsync("ana@negocio.com");
+        var luis = await _bd.CrearUsuarioAsync("luis@negocio.com");
+        var deLuis = await Ordenes().CrearAsync(luis, "Proveedor de Luis");
+
+        // Actuar
+        var resultado = await Ordenes().CancelarAsync(ana, deLuis.Valor!.Id);
+
+        // Verificar
+        Assert.Equal(TipoError.NoEncontrado, resultado.TipoError);
+        Assert.Equal(EstadoOrdenCompra.Borrador, await EstadoDeAsync(deLuis.Valor.Id));
+    }
+
+    [Fact]
+    [Trait("Requisito", "RF-NEG-02")]
+    public async Task ConsultarOrden_QueNoExiste_DevuelveNoEncontrado()
+    {
+        // Preparar
+        var admin = await _bd.CrearUsuarioAsync("admin@negocio.com", rol: Rol.Administrador);
+
+        // Actuar
+        var resultado = await Ordenes().ConsultarAsync(admin, 999);
+
+        // Verificar
+        Assert.Equal(TipoError.NoEncontrado, resultado.TipoError);
     }
 }
