@@ -32,6 +32,15 @@ con agregación** filtrables por fechas (ver [Reportes](#reportes)), y completa 
 reintentos limitados, estado `Fallido` y consulta para el Administrador (ver la
 [sección 5](#5-correo-por-cola-con-el-servidor-smtp-apagado-rf-not-08-rf-not-09-rf-not-10-rf-not-11-rf-not-12-rf-not-13)).
 
+Las **Asignaciones 3 y 4** auditan lo delegado en la Práctica 5 y agregan la sexta pieza del Core, el
+**historial de auditoría** (ver [Auditoría](#auditoría)).
+
+El **proyecto final** agrega al módulo de negocio el **catálogo de productos** con marca de stock bajo
+(ver [Productos](#productos)), corrige los hallazgos de seguimiento (un Estándar solo recibe sus propias
+órdenes, dos cambios simultáneos de estado no se pisan y un correo interrumpido vuelve a la cola) y
+entrega una **interfaz web completa** en **<http://localhost:5080/app/>** para usar todo el sistema desde
+el navegador (ver [Interfaz web](#interfaz-web)).
+
 Todos los comandos de este README se ejecutan **desde la raíz del repositorio**.
 
 ## Contenedor
@@ -43,13 +52,14 @@ ninguna base a mano.
 ```bash
 git clone https://github.com/TomasitoD/SaveStock.git
 cd SaveStock
-git checkout asignacion-4
+git checkout proyecto-final
 cp .env.example .env
 docker compose up --build
 ```
 
-La aplicación responde en **<http://localhost:5080>** (documentación de la API en
-<http://localhost:5080/scalar>). Para comprobarlo, en otra terminal:
+La aplicación responde en **<http://localhost:5080>**: la interfaz web está en
+**<http://localhost:5080/app/>** y la documentación de la API en <http://localhost:5080/scalar>. Para
+comprobarlo, en otra terminal:
 
 ```bash
 curl http://localhost:5080/api/salud
@@ -669,18 +679,43 @@ cuenta como intento: si era el 3.º, el correo queda `Fallido` con `UltimoError`
 
 ### Interfaz web
 
-Además de la API, la web tiene páginas para usar el sistema desde el navegador:
+La interfaz principal está en **<http://localhost:5080/app/>**. Es una aplicación de una sola página hecha
+con HTML, CSS y JavaScript, sin framework ni paso de compilación: el servidor la entrega como archivos
+estáticos desde `src/SaveStock.Web/wwwroot/app/` y la página habla solo con la misma API JSON de este
+README, con el token de `/api/sesion/iniciar` en el encabezado `Authorization`. Por eso **cada regla la
+sigue decidiendo la API**: el menú oculta lo que tu rol no puede usar, pero si alguien llama a una
+operación sin permiso igual recibe `403`.
 
-| Página | Para qué |
+Entra con el Administrador inicial (`admin@example.com` / `Admin12345` con el `.env.example`).
+
+| Pantalla | Dirección | Quién | Qué se hace |
+|---|---|---|---|
+| Iniciar sesión, registro, recuperar y restablecer | `#/iniciar-sesion`, `#/registro`, `#/recuperar`, `#/restablecer` | Cualquiera | Control de acceso desde el navegador |
+| Inicio | `#/inicio` | Con sesión | Resumen: notificaciones sin leer, órdenes por estado, productos con stock bajo y, para el Administrador, solicitudes pendientes y correos fallidos |
+| Productos | `#/productos` | Con sesión (editar: Administrador) | Buscar, filtrar por stock bajo, crear, editar y eliminar |
+| Órdenes de compra | `#/ordenes` | Con sesión | Crear, enviar, recibir y cancelar según el estado, y ver el total en dólares |
+| Documentos | `#/documentos` | Con sesión | Subir (también arrastrando el archivo), descargar y eliminar |
+| Permisos | `#/permisos` | Con sesión (resolver: Administrador) | Pedir un permiso, ver mis solicitudes, aprobar o rechazar con motivo |
+| Notificaciones | `#/notificaciones` | Con sesión | Bandeja, marcar como leída y desactivar el correo |
+| Reportes | `#/reportes` | Con sesión | Los dos reportes con filtro de fechas |
+| Usuarios | `#/admin/usuarios` | Administrador | Cambiar rol, desactivar, reactivar y forzar el restablecimiento de contraseña |
+| Auditoría | `#/admin/auditoria` | Administrador | Historial filtrable por usuario, entidad y fechas, con el valor anterior y el nuevo |
+| Cola de correos | `#/admin/correos` | Administrador | Correos por estado, intentos y último error |
+| Perfil | `#/perfil` | Con sesión | Mis datos, cambiar contraseña y cerrar sesión |
+
+| Archivo | Qué hace |
 |---|---|
-| `/` | Inicio |
-| `/registro` | Crear una cuenta |
-| `/reenviar-activacion` | Pedir otro enlace de activación |
-| `/iniciar-sesion` | Iniciar sesión |
-| `/perfil` | Ver mis datos, cerrar sesión y cambiar mi contraseña |
-| `/contrasena/recuperar` | Pedir un código de recuperación |
-| `/contrasena/restablecer` | Definir una contraseña nueva con el código |
-| `/admin/usuarios` | Administración de usuarios (solo Administrador; la tabla también la ve quien tiene aprobado el permiso `VerListadoUsuarios`) |
+| `app/index.html` | Estructura: menú lateral, barra superior y zona de contenido |
+| `app/css/app.css` | Diseño con variables CSS (colores, tipografías, espacios) y las clases que usan todas las pantallas |
+| `app/js/api.js` | Única puerta hacia la API: agrega el token, nunca lanza por un error HTTP y ante un `401` vuelve a iniciar sesión |
+| `app/js/sesion.js` | Token en `sessionStorage` y el usuario actual (`GET /api/sesion/yo`) |
+| `app/js/ui.js` | Piezas comunes: `el()` arma el DOM con `textContent` (los datos de la API nunca se insertan como HTML), tablas, insignias, ventanas, avisos y formatos |
+| `app/js/rutas.js` y `app/js/app.js` | Lista de pantallas y el enrutador por `#/ruta`, que pide sesión y oculta lo de Administrador |
+| `app/js/vistas/*.js` | Una pantalla por archivo, cada una con `mostrar(contenedor, parametros)` |
+
+Las páginas Razor anteriores siguen funcionando (`/`, `/registro`, `/iniciar-sesion`, `/perfil`,
+`/contrasena/recuperar`, `/contrasena/restablecer`, `/reenviar-activacion` y `/admin/usuarios`): los
+enlaces de los correos apuntan a ellas.
 
 Las verificaciones de abajo usan la API con `curl`: así se ve el código HTTP exacto y la petición se
 construye a mano, sin pasar por la interfaz (RD-06). Las páginas usan los mismos servicios del Core, con
@@ -1853,12 +1888,19 @@ docker-compose.yml         servicios y volúmenes
 docs/                      maquina-de-estados.md, gestion-de-permisos.md
 src/SaveStock.Core/        Comun/, ControlAcceso/, Correo/, Datos/, Documentos/, GestionPermisos/
 src/SaveStock.Inventario/  OrdenesDeCompra/, Productos/, TasaDeCambio/, Datos/
-src/SaveStock.Web/         Endpoints/, Filtros/, Errores/, Pages/
+src/SaveStock.Web/         Endpoints/, Filtros/, Errores/, Pages/, wwwroot/app/ (interfaz web)
 src/SaveStock.Enviador/
 tests/SaveStock.Tests/     Unitarias/, Integracion/, Apoyo/
 ```
 
 ## Entrega
+
+El proyecto final se entrega en la etiqueta `proyecto-final` (versión `7.0.0`). Se arranca como dice
+[Contenedor](#contenedor) y se usa desde <http://localhost:5080/app/>:
+
+```bash
+git checkout proyecto-final
+```
 
 La Asignación 4 (historial de auditoría, pieza 6 del Core) se entrega en la etiqueta `asignacion-4`
 (versión `6.0.0`). Cómo provocar cada evento y consultar el historial está en [Auditoría](#auditoría), y la
