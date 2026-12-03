@@ -662,7 +662,9 @@ Las pruebas de la **máquina de estados del inventario** están en
 fila de las tablas de `docs/maquina-de-estados.md` y por los estados terminales. La **prueba de
 integración con Gestión de permisos** es
 `tests/SaveStock.Tests/Integracion/InventarioConGestionPermisosTests.cs`: usa los dos servicios reales,
-sin dobles y sin levantar la aplicación.
+sin dobles y sin levantar la aplicación. Las rutas de `/api/ordenes` se prueban por HTTP en
+`tests/SaveStock.Tests/Integracion/OrdenesDeCompraTests.cs` (sin sesión, crear, listar, consultar, enviar,
+recibir, cancelar y las transiciones rechazadas).
 
 ### Pruebas de la auditoría (Asignación 4)
 
