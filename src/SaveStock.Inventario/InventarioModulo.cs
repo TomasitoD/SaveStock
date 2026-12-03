@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SaveStock.Core.Comun;
 using SaveStock.Inventario.Datos;
 using SaveStock.Inventario.OrdenesDeCompra;
+using SaveStock.Inventario.Productos;
 using SaveStock.Inventario.Reportes;
 using SaveStock.Inventario.TasaDeCambio;
 
@@ -21,10 +22,13 @@ public static class InventarioModulo
         services.AddDbContext<InventarioDbContext>((proveedor, opciones) =>
             opciones.UseSqlite(proveedor.GetRequiredService<ConfiguracionSaveStock>().CadenaConexionInventario));
 
-        // Crea datos/inventario.db y la tabla OrdenesDeCompra al iniciar.
+        // Crea datos/inventario.db y sus tablas (OrdenesDeCompra, Productos) al iniciar.
         services.AddHostedService<InicializadorInventario>();
 
         services.AddScoped<ServicioOrdenesCompra>();
+
+        // Catálogo de productos (#99)
+        services.AddScoped<ServicioProductos>();
 
         // Cliente de ExchangeRate-API. El timeout evita que una API lenta deje colgada la petición.
         // RemoveAllLoggers: el registro automático de HttpClient escribe la URL de cada petición,

@@ -46,6 +46,13 @@ public enum Operacion
     CancelarOrdenDeCompra,
     ConsultarTotalEnDolares,
 
+    // Catálogo de productos (#99)
+    ListarProductos,
+    ConsultarProducto,
+    CrearProducto,
+    EditarProducto,
+    EliminarProducto,
+
     // Documentos (#52)
     SubirDocumento,
     ListarDocumentos,
