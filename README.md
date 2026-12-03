@@ -608,6 +608,11 @@ motivo en `UltimoError` y ya no se vuelve a intentar (RF-NOT-10). Un Administrad
 la tabla `CorreosEnCola` ahora tiene la columna `FechaUltimoIntento` y `EnsureCreated` no altera una base
 existente.
 
+Mientras se envía, el correo está `Enviando`. Si el enviador se corta a mitad de camino (Ctrl+C, caída),
+el correo quedaría ahí para siempre; por eso, al empezar cada ejecución, los que llevan **más de 10
+minutos** en `Enviando` vuelven a `Pendiente` y se envían en esa misma ejecución. El intento cortado
+cuenta como intento: si era el 3.º, el correo queda `Fallido` con `UltimoError` = `El envío se interrumpió antes de terminar.`
+
 ### Interfaz web
 
 Además de la API, la web tiene páginas para usar el sistema desde el navegador:
