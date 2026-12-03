@@ -1321,3 +1321,352 @@ a.kpi:hover {
         transition-duration: 1ms !important;
     }
 }
+
+/* ---------- 16. Módulo de negocio: inicio, productos, órdenes y documentos ---------- */
+
+.kpi-detalle {
+    font-size: 0.85rem;
+    color: var(--tinta-suave);
+}
+
+/* Deja libre la esquina del agujero de la etiqueta. */
+.kpi .kpi-etiqueta {
+    padding-right: 20px;
+}
+
+/* Título de una tarjeta con un enlace o botón a la derecha. */
+.tarjeta-cabecera {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.tarjeta-cabecera a {
+    font-size: 0.9rem;
+    font-weight: 500;
+    text-decoration: none;
+}
+
+/* Fila de indicadores del inicio: todos en una línea mientras quepan (4 o 6 según el rol). */
+.rejilla-indicadores {
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+
+/* Inicio: columna ancha (órdenes) y columna angosta (stock bajo). */
+.rejilla-inicio {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr);
+    gap: 20px;
+    align-items: start;
+}
+
+/* Lista de filas simples dentro de una tarjeta. */
+.lista {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.lista li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--linea-suave);
+}
+
+.lista li:last-child {
+    border-bottom: none;
+}
+
+.lista a {
+    color: var(--tinta);
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.lista a:hover {
+    color: var(--info);
+}
+
+/* Barra que reparte las órdenes por estado: cada tramo mide lo que pesa ese estado. */
+.barra-estados {
+    display: flex;
+    gap: 2px;
+    height: 12px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--neutra-fondo);
+}
+
+.leyenda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin: 12px 0 18px;
+    padding: 0;
+    list-style: none;
+    font-size: 0.86rem;
+}
+
+.leyenda li {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.leyenda i {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+}
+
+.leyenda strong {
+    font-family: var(--fuente-datos);
+    font-weight: 500;
+}
+
+.color-borrador {
+    background: #9aa59f;
+}
+
+.color-enviada {
+    background: var(--info);
+}
+
+.color-recibida {
+    background: var(--exito);
+}
+
+.color-cancelada {
+    background: var(--peligro);
+}
+
+/* Recorrido de una orden: Borrador → Enviada → Recibida (o Cancelada). */
+.etapas {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.etapas li {
+    position: relative;
+    flex: 1;
+    padding-top: 24px;
+    font-size: 0.86rem;
+    font-weight: 500;
+    color: var(--tinta-suave);
+}
+
+/* Punto de la etapa y línea hacia la siguiente. */
+.etapas li::before {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 0;
+    z-index: 1;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--linea);
+    border-radius: 50%;
+    background: var(--papel);
+}
+
+.etapas li::after {
+    content: "";
+    position: absolute;
+    top: 8px;
+    left: 14px;
+    right: 0;
+    height: 2px;
+    background: var(--linea);
+}
+
+.etapas li:last-child::after {
+    display: none;
+}
+
+.etapas .hecha {
+    color: var(--tinta);
+}
+
+.etapas .hecha::before {
+    border-color: var(--pizarra);
+    background: var(--pizarra);
+}
+
+.etapas .hecha::after {
+    background: var(--pizarra);
+}
+
+.etapas .actual {
+    color: var(--tinta);
+}
+
+.etapas .actual::before {
+    border-color: var(--seguridad-oscuro);
+    background: var(--seguridad);
+    box-shadow: 0 0 0 4px rgb(244 180 0 / 25%);
+}
+
+.etapas .cancelada {
+    color: var(--peligro);
+}
+
+.etapas .cancelada::before {
+    border-color: var(--peligro);
+    background: var(--peligro);
+}
+
+/* Campo de búsqueda con la lupa adentro. */
+.buscador {
+    position: relative;
+    flex: 1 1 280px;
+}
+
+.buscador svg {
+    position: absolute;
+    top: 50%;
+    left: 12px;
+    width: 18px;
+    height: 18px;
+    color: var(--tinta-suave);
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.buscador input {
+    padding-left: 38px;
+}
+
+.casilla {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    font-size: 0.92rem;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+/* Código del producto (SKU), como la etiqueta impresa de una caja. */
+.codigo {
+    display: inline-block;
+    padding: 2px 7px;
+    border: 1px solid var(--linea);
+    border-radius: 4px;
+    font-family: var(--fuente-datos);
+    font-size: 0.8rem;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    color: var(--tinta);
+    background: #f6f7f4;
+}
+
+.celda-principal strong {
+    display: block;
+    font-weight: 600;
+}
+
+.celda-principal small {
+    display: block;
+    max-width: 48ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--tinta-suave);
+}
+
+.resumen {
+    font-size: 0.9rem;
+    color: var(--tinta-suave);
+}
+
+/* Zona para soltar un archivo (documentos). */
+.zona-subida {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 28px 24px;
+    border: 1.5px dashed #b9c0b6;
+    border-radius: var(--radio);
+    text-align: center;
+    color: var(--tinta-suave);
+    background: var(--papel);
+    cursor: pointer;
+    transition: border-color 120ms, background 120ms;
+}
+
+.zona-subida svg {
+    width: 28px;
+    height: 28px;
+    color: var(--tinta);
+}
+
+.zona-subida strong {
+    color: var(--tinta);
+}
+
+.zona-subida:hover,
+.zona-subida.arrastrando {
+    border-color: var(--seguridad-oscuro);
+    background: #fffaea;
+}
+
+/* Cifra principal de una tarjeta (total en dólares). */
+.cifra-grande {
+    font-family: var(--fuente-titulo);
+    font-size: 3rem;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.volver {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--tinta-suave);
+    text-decoration: none;
+}
+
+.volver svg {
+    width: 16px;
+    height: 16px;
+    transform: rotate(180deg);
+}
+
+.volver:hover {
+    color: var(--tinta);
+}
+
+/* Dentro de un modal los campos numéricos caben de a tres por fila. */
+.modal .fila-campos > .campo {
+    min-width: 120px;
+}
+
+.pestanas .cuenta {
+    margin-left: 6px;
+    font-family: var(--fuente-datos);
+    font-size: 0.78rem;
+    color: var(--tinta-suave);
+}
+
+@media (max-width: 960px) {
+    .rejilla-inicio {
+        grid-template-columns: 1fr;
+    }
+
+    .celda-principal small {
+        max-width: 28ch;
+    }
+}
