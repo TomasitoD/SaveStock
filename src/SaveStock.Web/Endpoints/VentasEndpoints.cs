@@ -6,6 +6,9 @@ using SaveStock.Web.Filtros;
 
 namespace SaveStock.Web.Endpoints;
 
+/// <summary>
+/// Rutas /api/ventas (#122). Solo leen la petición, llaman a ServicioVentas y traducen el resultado a HTTP.
+/// </summary>
 public static class VentasEndpoints
 {
     /// <summary>
