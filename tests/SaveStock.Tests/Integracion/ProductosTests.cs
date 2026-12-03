@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using SaveStock.Core.ControlAcceso.Autorizacion;
 using SaveStock.Core.ControlAcceso.Entidades;
 using SaveStock.Inventario.Productos;
 
@@ -13,8 +14,6 @@ namespace SaveStock.Tests.Integracion;
 /// </summary>
 public class ProductosTests : IClassFixture<SaveStockFactory>
 {
-    private const string MensajeSinPermiso = "No tienes permiso para realizar esta operación.";
-
     private readonly SaveStockFactory _fabrica;
 
     public ProductosTests(SaveStockFactory fabrica)
@@ -120,7 +119,7 @@ public class ProductosTests : IClassFixture<SaveStockFactory>
 
             // Verificar
             Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
-            Assert.Equal(MensajeSinPermiso, await LeerMensajeAsync(respuesta));
+            Assert.Equal(Autorizador.MensajeSinPermiso, await LeerMensajeAsync(respuesta));
         }
 
         var despues = await estandar.GetFromJsonAsync<ProductoLeido>($"/api/productos/{producto.Id}");
