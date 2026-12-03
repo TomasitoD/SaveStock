@@ -17,7 +17,8 @@ defectos de la variante B: cada defecto está plantado en su propia etiqueta, y 
 
 La **Práctica 3** pone a funcionar el **módulo de inventario**: las órdenes de compra se crean, se
 consultan, se envían, se reciben y se cancelan (ver la [sección 9](#9-órdenes-de-compra-rf-neg-02-a-rf-neg-06-rf-neg-09-rd-04-rd-07-rd-09)).
-Un Estándar solo puede recibir una orden si un Administrador le aprobó el permiso.
+Un Estándar solo puede recibir una orden si un Administrador le aprobó el permiso, y solo recibe las
+suyas: la orden de otro usuario le responde `404`, igual que al consultarla.
 
 La **Práctica 4** agrega la tercera pieza del Core, el **manejador de documentos** (subir, listar,
 descargar y eliminar de forma lógica, ver la [sección 10](#10-documentos-rf-doc-01-a-rf-doc-05-rd-06-rd-07)),
@@ -661,6 +662,11 @@ motivo en `UltimoError` y ya no se vuelve a intentar (RF-NOT-10). Un Administrad
 la tabla `CorreosEnCola` ahora tiene la columna `FechaUltimoIntento` y `EnsureCreated` no altera una base
 existente.
 
+Mientras se envía, el correo está `Enviando`. Si el enviador se corta a mitad de camino (Ctrl+C, caída),
+el correo quedaría ahí para siempre; por eso, al empezar cada ejecución, los que llevan **más de 10
+minutos** en `Enviando` vuelven a `Pendiente` y se envían en esa misma ejecución. El intento cortado
+cuenta como intento: si era el 3.º, el correo queda `Fallido` con `UltimoError` = `El envío se interrumpió antes de terminar.`
+
 ### Interfaz web
 
 Además de la API, la web tiene páginas para usar el sistema desde el navegador:
@@ -710,7 +716,9 @@ Las pruebas de la **máquina de estados del inventario** están en
 fila de las tablas de `docs/maquina-de-estados.md` y por los estados terminales. La **prueba de
 integración con Gestión de permisos** es
 `tests/SaveStock.Tests/Integracion/InventarioConGestionPermisosTests.cs`: usa los dos servicios reales,
-sin dobles y sin levantar la aplicación.
+sin dobles y sin levantar la aplicación. Las rutas de `/api/ordenes` se prueban por HTTP en
+`tests/SaveStock.Tests/Integracion/OrdenesDeCompraTests.cs` (sin sesión, crear, listar, consultar, enviar,
+recibir, cancelar y las transiciones rechazadas).
 
 ### Pruebas de la auditoría (Asignación 4)
 
@@ -1686,6 +1694,14 @@ curl -s -w ' -> %{http_code}\n' -X POST "$API/api/ordenes/$ORDEN/recibir" -H "Au
 
 Resultado: primero `{"mensaje":"Necesitas el permiso RecibirOrdenesDeCompra aprobado para recibir órdenes."} -> 403`,
 después `Aprobar -> 200`, `"estado":"Recibida"` con `200`, y por último un `400` porque Recibida es terminal.
+
+Con el permiso, un Estándar solo recibe **sus propias** órdenes: si Tito tuviera el permiso aprobado e
+intentara recibir la orden de Sofía, recibiría `404` (como al consultarla). El Administrador recibe
+cualquier orden sin pedir el permiso.
+
+Si dos peticiones cambian el estado de la misma orden a la vez (por ejemplo, una la recibe y otra la
+cancela), gana la primera que guarda y la otra responde `{"mensaje":"La orden cambió mientras se procesaba la operación. Consúltala e inténtalo de nuevo."} -> 409`
+sin cambiar nada (RD-04).
 
 **9.7 Persistencia (RD-09).** Reinicia la web y consulta la orden: sigue en Recibida.
 
