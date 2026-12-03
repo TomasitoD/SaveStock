@@ -6,8 +6,14 @@ using SaveStock.Web.Filtros;
 
 namespace SaveStock.Web.Endpoints;
 
-/// <summary>Cuerpo de POST /api/ordenes.</summary>
-public record CuerpoOrdenDeCompra(string? Proveedor, decimal? MontoDop);
+/// <summary>
+/// Cuerpo de POST /api/ordenes. El formato actual (#121) es { proveedorId, lineas }.
+/// Legado: { proveedor, montoDop } sigue aceptándose y crea una orden sin productos que no mueve el stock.
+/// </summary>
+public record CuerpoOrdenDeCompra(string? Proveedor, decimal? MontoDop, int? ProveedorId, List<LineaPedida>? Lineas);
+
+/// <summary>Cuerpo opcional de POST /api/ordenes/{id}/recibir: lo que realmente llegó de cada producto.</summary>
+public record CuerpoRecepcion(List<LineaRecibida>? Lineas);
 
 public static class OrdenesDeCompraEndpoints
 {
@@ -17,8 +23,15 @@ public static class OrdenesDeCompraEndpoints
     /// </summary>
     public static IEndpointRouteBuilder MapOrdenesDeCompraEndpoints(this IEndpointRouteBuilder app)
     {
+        // Si llega proveedorId o lineas se usa el formato por productos (RF-NEG-17); si no, el legado.
         app.MapPost("/api/ordenes", async (CuerpoOrdenDeCompra? cuerpo, HttpContext http, ServicioOrdenesCompra servicio) =>
-                Responder(await servicio.CrearAsync(http.ObtenerUsuarioActual(), cuerpo?.Proveedor, cuerpo?.MontoDop), StatusCodes.Status201Created))
+            {
+                var usuario = http.ObtenerUsuarioActual();
+                var resultado = cuerpo?.ProveedorId is not null || cuerpo?.Lineas is not null
+                    ? await servicio.CrearConLineasAsync(usuario, cuerpo.ProveedorId, cuerpo.Lineas)
+                    : await servicio.CrearAsync(usuario, cuerpo?.Proveedor, cuerpo?.MontoDop);
+                return Responder(resultado, StatusCodes.Status201Created);
+            })
             .RequiereOperacion(Operacion.CrearOrdenDeCompra);
 
         app.MapGet("/api/ordenes", async (HttpContext http, ServicioOrdenesCompra servicio) =>
@@ -42,8 +55,9 @@ public static class OrdenesDeCompraEndpoints
                 Responder(await servicio.EnviarAsync(http.ObtenerUsuarioActual(), id)))
             .RequiereOperacion(Operacion.EnviarOrdenDeCompra);
 
-        app.MapPost("/api/ordenes/{id:int}/recibir", async (int id, HttpContext http, ServicioOrdenesCompra servicio) =>
-                Responder(await servicio.RecibirAsync(http.ObtenerUsuarioActual(), id)))
+        // El cuerpo es opcional: sin él, cada producto llegó completo (RF-NEG-18).
+        app.MapPost("/api/ordenes/{id:int}/recibir", async (int id, CuerpoRecepcion? cuerpo, HttpContext http, ServicioOrdenesCompra servicio) =>
+                Responder(await servicio.RecibirAsync(http.ObtenerUsuarioActual(), id, cuerpo?.Lineas)))
             .RequiereOperacion(Operacion.RecibirOrdenDeCompra);
 
         app.MapPost("/api/ordenes/{id:int}/cancelar", async (int id, HttpContext http, ServicioOrdenesCompra servicio) =>
