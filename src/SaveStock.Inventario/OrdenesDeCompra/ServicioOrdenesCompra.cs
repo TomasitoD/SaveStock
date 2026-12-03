@@ -145,14 +145,14 @@ public class ServicioOrdenesCompra
     }
 
     /// <summary>
-    /// Registra que llegó la mercancía. Un Estándar solo puede hacerlo si Gestión de permisos le
-    /// concedió RecibirOrdenesDeCompra, aunque la orden no sea suya. Si se recibe, se avisa a quien
-    /// creó la orden (RF-NOT-03).
+    /// Registra que llegó la mercancía. Un Estándar necesita que Gestión de permisos le haya
+    /// concedido RecibirOrdenesDeCompra (si no, 403) y solo recibe sus propias órdenes: una ajena
+    /// responde 404, igual que al consultarla, enviarla o cancelarla. El Administrador recibe
+    /// cualquiera. Si se recibe, se avisa a quien creó la orden (RF-NOT-03).
     /// </summary>
     public async Task<Resultado<OrdenDeCompraRespuesta>> RecibirAsync(Usuario usuario, int idOrden)
     {
-        var orden = await _db.OrdenesDeCompra.FindAsync(idOrden);
-
+        // Primero el permiso: sin él no se lee la orden, así no se revela si existe o no.
         if (usuario.Rol != Rol.Administrador)
         {
             var permisos = await _gestionPermisos.ListarPermisosOtorgadosAsync(usuario.Id);
@@ -162,6 +162,7 @@ public class ServicioOrdenesCompra
             }
         }
 
+        var orden = await BuscarVisibleAsync(usuario, idOrden);
         var recibida = await CambiarEstadoAsync(usuario, orden, EstadoOrdenCompra.Recibida);
         if (!recibida.Exito)
         {
