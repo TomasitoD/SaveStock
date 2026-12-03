@@ -343,6 +343,35 @@ Con una solicitud pendiente y tres órdenes creadas en noviembre (dos a `Distrib
 
 Con el token de un Estándar, los mismos comandos cuentan solo sus solicitudes y sus órdenes.
 
+### Compras, ventas y ganancia (RF-REP-06 a RF-REP-08)
+
+Aceptan el mismo `?desde=&hasta=` y también agrupan en la base. Responden `{ filas, totales }`.
+
+| Reporte | Ruta | Quién | Qué trae |
+|---|---|---|---|
+| Compras recibidas | `GET /api/reportes/compras` | Con sesión (el Estándar, solo las órdenes que creó) | Por proveedor y producto: `cantidadSolicitada`, `cantidadRecibida` y `montoPagadoDop` (recibido × costo). Solo órdenes `Recibida`, por su fecha de recepción. Totales: `ordenes`, unidades y monto. |
+| Ventas | `GET /api/reportes/ventas` | Con sesión (el Estándar, solo sus ventas) | Por producto: `unidades` e `ingresosDop`, de mayor a menor ingreso. Totales: `ventas`, `unidades`, `ingresosDop`. |
+| General | `GET /api/reportes/general` | Solo Administrador (Estándar: `403`) | Por producto: proveedores, unidades compradas y su costo, `costoPromedioDop`, unidades vendidas, ingresos, `costoDeLoVendidoDop`, `gananciaDop` y `stockActual`. Totales: `comprasDop`, `ingresosDop`, `costoDeLoVendidoDop`, `gananciaDop`. |
+| General en CSV | `GET /api/reportes/general.csv` | Solo Administrador | El reporte general como archivo para Excel. |
+
+**Ganancia bruta = ingresos por ventas − costo de lo vendido**, y el costo de lo vendido es
+**unidades vendidas × costo promedio de compra**. Si se compraron 10 a 50 y 10 a 70, el promedio es 60;
+al vender 5 a 100 hay 500 de ingresos, 300 de costo y 200 de ganancia. El promedio es el de las compras
+recibidas en el período; si en el período no se compró ese producto se usa el de todas sus compras, y si
+nunca se compró es 0. Una ganancia negativa es una pérdida.
+
+**El CSV** está en UTF-8 con BOM (así Excel muestra bien las tildes), separado por `;` (el separador que
+espera Excel en español), con los números en formato `1234.50`, una fila de encabezados en español y una
+fila `TOTAL` al final. Llega como adjunto `reporte-general-<desde>-<hasta>.csv`. En la web, la pestaña
+**General** de Reportes tiene el botón **Exportar a Excel**.
+
+```bash
+curl -s "$API/api/reportes/compras?desde=2026-11-01&hasta=2026-11-30" -H "Authorization: Bearer $TOKEN"
+curl -s "$API/api/reportes/ventas?desde=2026-11-01&hasta=2026-11-30" -H "Authorization: Bearer $TOKEN"
+curl -s "$API/api/reportes/general?desde=2026-11-01&hasta=2026-11-30" -H "Authorization: Bearer $TOKEN"
+curl -s -o reporte.csv "$API/api/reportes/general.csv?desde=2026-11-01&hasta=2026-11-30" -H "Authorization: Bearer $TOKEN"
+```
+
 ## Productos
 
 Catálogo de productos del inventario con su stock (RF-NEG-10 a RF-NEG-14). Vive en la tabla `Productos`
